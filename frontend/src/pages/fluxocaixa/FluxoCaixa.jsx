@@ -963,7 +963,7 @@ function FluxoCaixa() {
       reactKey: m.baseKey,
     }));
 
-  const movimentos = [...movimentosFormatadosApi, ...movimentosBaseFormatados];
+  const movimentos = movimentosFormatadosApi;
 
   const hoje = new Date();
   const mesSistema = hoje.getMonth() + 1;

@@ -37,3 +37,5 @@ async function obterResumoKpis(req, res) {
             console.error('Erro ao buscar indicadores da Visão Geral:', erro);
         return res.status(500).json({
               message: 'Não foi possível carregar os indicadores da Visão Geral.'        });    }}
+
+              	module.exports = { obterResumoKpis };

@@ -10,6 +10,9 @@ const pedidoRoutes = require('./routes/pedidoRoutes');
 const alertasRoutes = require('./routes/alertasRoutes');
 const caixaRoutes = require('./routes/caixaRoutes');
 const visaoGeralRoutes = require('./routes/visaoGeralRoutes');
+const calendarioRoutes = require('./routes/calendarioRoutes');
+const produtoRoutes = require('./routes/produtoRoutes');
+
 
 const app = express();
 
@@ -30,5 +33,6 @@ app.use('/pedidos', pedidoRoutes);
 app.use('/alertas', alertasRoutes);
 app.use('/caixa', caixaRoutes);
 app.use('/visaoGeral', visaoGeralRoutes);
-
+app.use('/calendario', calendarioRoutes);
+app.use('/produtos', produtoRoutes);
 module.exports = app;

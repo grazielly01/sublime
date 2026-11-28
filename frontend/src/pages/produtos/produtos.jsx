@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./produtos.css";
 import "./registrarProduto.css";
 import "./detalhesProduto.css";
@@ -10,14 +10,56 @@ import { Link } from "react-router-dom";
 import { motion } from "motion/react";
 
 function Produtos() {
-    const [produtos, setProdutos] = useState([
-        { id: 1, nome: "Brigadeiro Gourmet", categoria: "Doces finos", ingredientes: 4, custo: "R$ 0,84", venda: "R$ 1,80", margem: "53%", descricao: "Brigadeiro gourmet tradicional feito com chocolate belo.", receita: "Leite condensado, creme de leite, cacau em pó e manteiga.", imagem: "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiCnI_a5G2wJKRRvcKJj-BPMK6eM0WC89XP6Fth7r_sX3P8dLF8Up-cRVrYvp8pA6ENIf1hog-vgmL3S6uzxbWXBw0sNu1iLFa1i0Elwom4vT1_xrXFo0MGj9-9z5WtHNm2LJ2GLNOOghqI/s1600/receita-brigadeiro-gourmet-para-vender-presentear.JPG" },
-        { id: 2, nome: "Cupcake Red Velvet", categoria: "Bolos", ingredientes: 9, custo: "R$ 2,10", venda: "R$ 4,90", margem: "57%", descricao: "Cupcake Red Velvet: bolinho de massa vermelha.", receita: "Farinha, açúcar, manteiga, ovos, cacau e cream cheese.", imagem: "https://guiadacozinha.com.br/wp-content/uploads/2018/03/cupcake-red-velvet.jpg" },
-        { id: 3, nome: "Torta de Limão 22cm", categoria: "Tortas", ingredientes: 7, custo: "R$ 18,20", venda: "R$ 42,00", margem: "57%", descricao: "Torta de limão com massa crocante.", receita: "Farinha, manteiga, leite condensado e limão.", imagem: null },
-        { id: 4, nome: "Cookie com Gotas de Chocolate", categoria: "Cookies/biscoitos", ingredientes: 6, custo: "R$ 1,10", venda: "R$ 2,50", margem: "56%", descricao: "Cookie amanteigado com gotas de chocolate.", receita: "Farinha, açúcar mascavo, manteiga e gotas de chocolate.", imagem: "https://www.bettycrocker.com/_next/image?url=https%3A%2F%2Fmojo.generalmills.com%2Fapi%2Fpublic%2Fcontent%2F_pLFRXFETcuXWg_Z0MhZPw_gmi_hi_res_jpeg.jpeg%3Fv%3D693b292b%26t%3D4c5a749111ad462d9f0355ce09ad5134&w=3840&q=75" },
-        { id: 5, nome: "Bolo de Chocolate 1kg", categoria: "Bolos", ingredientes: 8, custo: "R$ 12,40", venda: "R$ 28,00", margem: "56%", descricao: "Bolo fofinho de chocolate.", receita: "Farinha, chocolate em pó, ovos, óleo e fermento.", imagem: "https://i.ytimg.com/vi/QFMxJWh3mqE/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLB1oMv5Lz2emS2zXD6_wdvaNWfNEg" },
-        { id: 6, nome: "Ovo de Páscoa 250g", categoria: "Sazonais", ingredientes: 5, custo: "R$ 9,80", venda: "R$ 22,00", margem: "55%", descricao: "Ovo recheado artesanal.", receita: "Chocolate nobre e recheio cremoso.", imagem: null },
-    ]);
+    const [produtos, setProdutos] = useState([]);
+    const [erro, setErro] = useState("");
+    const [carregando, setCarregando] = useState(true);
+    const [filtroCategoria, setFiltroCategoria] = useState("");
+    const [salvando, setSalvando] = useState(false);
+    const API = "http://localhost:3000/produtos";
+
+    const moeda = (valor) => valor == null ? "" : Number(valor).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+    const lerMoeda = (valor) => {
+        let texto = String(valor ?? "").replace(/R\$/g, "").replace(/\s/g, "");
+        if (texto.includes(",")) texto = texto.replace(/\./g, "").replace(",", ".");
+        const numero = Number(texto);
+        if (!texto || !/^\d+(\.\d{1,2})?$/.test(texto) || !Number.isFinite(numero) || numero < 0) throw new Error("Informe um custo e um preço válidos.");
+        return numero;
+    };
+    const formatar = (p) => ({
+        id: p.id_produto, nome: p.nome_produto || "", categoria: p.categ_produto || "Outros",
+        descricao: p.descricao_produto || "", receita: p.receita_produto || "",
+        custo: moeda(p.custo_unit_produto), venda: moeda(p.preco_unit_produto),
+        margem: p.margem_lucro_produto == null ? "—" : `${Number(p.margem_lucro_produto).toLocaleString("pt-BR", {maximumFractionDigits: 2})}%`,
+        imagem: p.imagem_produto || null
+    });
+    const requisicao = async (url, options) => {
+        const res = await fetch(url, options);
+        const dados = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(dados?.error || dados?.mensagem || `Erro na API (${res.status}).`);
+        if (!dados) throw new Error("Resposta inválida da API.");
+        return dados;
+    };
+    const carregarProdutos = async () => {
+        setCarregando(true);
+        setErro("");
+        try {
+            const dados = await requisicao(API);
+            if (!Array.isArray(dados.data)) throw new Error("Lista de produtos inválida.");
+            setProdutos(dados.data.map(formatar));
+        } catch (e) { setErro(e.message); }
+        finally { setCarregando(false); }
+    };
+    useEffect(() => { carregarProdutos(); }, []);
+    const montarPayload = (form) => {
+        const custo = lerMoeda(form.custo);
+        const venda = lerMoeda(form.venda);
+        if (!form.nome.trim()) throw new Error("Informe o nome do produto.");
+        const margem = venda > 0 ? Math.round((venda - custo) / venda * 10000) / 100 : null;
+        if (margem != null && Math.abs(margem) > 999.99) throw new Error("Margem fora do limite do banco.");
+        return { nome_produto: form.nome.trim(), categ_produto: form.categoria,
+            descricao_produto: form.descricao, receita_produto: form.receita,
+            custo_unit_produto: custo, preco_unit_produto: venda, margem_lucro_produto: margem };
+    };
 
     // Estados do pop-up Registrar Novo Produto
     const [modalNovoProdutoAberto, setModalNovoProdutoAberto] = useState(false);
@@ -38,31 +80,17 @@ function Produtos() {
     // Estado do pop-up Confirmar Exclusão do Produto
     const [modalConfirmarExclusaoAberto, setModalConfirmarExclusaoAberto] = useState(false);
 
-    const handleRegistrarProduto = (e) => {
+    const handleRegistrarProduto = async (e) => {
         e.preventDefault();
-        const novoItem = {
-            id: Date.now(),
-            nome: novoProdutoForm.nome,
-            categoria: novoProdutoForm.categoria,
-            ingredientes: 5,
-            custo: `R$ ${novoProdutoForm.custo || "0,00"}`,
-            venda: `R$ ${novoProdutoForm.venda || "0,00"}`,
-            margem: "55%",
-            descricao: novoProdutoForm.descricao,
-            receita: novoProdutoForm.receita,
-            imagem: null,
-        };
-
-        setProdutos((prev) => [novoItem, ...prev]);
-        setNovoProdutoForm({
-            nome: "",
-            categoria: "Doces finos",
-            descricao: "",
-            receita: "",
-            custo: "",
-            venda: "",
-        });
-        setModalNovoProdutoAberto(false);
+        if (salvando) return;
+        setSalvando(true);
+        try {
+            await requisicao(API, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(montarPayload(novoProdutoForm))});
+            setNovoProdutoForm({nome: "", categoria: "Doces finos", descricao: "", receita: "", custo: "", venda: ""});
+            setModalNovoProdutoAberto(false);
+            await carregarProdutos();
+        } catch (e) { alert(e.message); }
+        finally { setSalvando(false); }
     };
 
     const abrirDetalhesProduto = (produto) => {
@@ -70,8 +98,8 @@ function Produtos() {
             id: produto.id,
             nome: produto.nome,
             categoria: produto.categoria,
-            descricao: produto.descricao || "Sem descrição informada.",
-            receita: produto.receita || "Sem receita informada.",
+            descricao: produto.descricao || "",
+            receita: produto.receita || "",
             custo: produto.custo,
             venda: produto.venda,
             imagem: produto.imagem,
@@ -80,25 +108,16 @@ function Produtos() {
         setModalDetalhesAberto(true);
     };
 
-    const salvarEdicaoProduto = () => {
-        if (!produtoSelecionado) return;
-        setProdutos((prev) =>
-            prev.map((p) =>
-                p.id === produtoSelecionado.id
-                    ? {
-                        ...p,
-                        nome: produtoSelecionado.nome,
-                        categoria: produtoSelecionado.categoria,
-                        descricao: produtoSelecionado.descricao,
-                        receita: produtoSelecionado.receita,
-                        custo: produtoSelecionado.custo,
-                        venda: produtoSelecionado.venda,
-                        imagem: produtoSelecionado.imagem,
-                    }
-                    : p
-            )
-        );
-        setEditandoProduto(false);
+    const salvarEdicaoProduto = async () => {
+        if (!produtoSelecionado || salvando) return;
+        setSalvando(true);
+        try {
+            const dados = await requisicao(`${API}/${produtoSelecionado.id}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(montarPayload(produtoSelecionado))});
+            setProdutoSelecionado(formatar(dados.data));
+            setEditandoProduto(false);
+            await carregarProdutos();
+        } catch (e) { alert(e.message); }
+        finally { setSalvando(false); }
     };
 
     // Abre o pop-up de confirmação de exclusão mantendo o padrão visual
@@ -108,12 +127,16 @@ function Produtos() {
     };
 
     // Remove o produto definitivamente da lista
-    const confirmarExclusaoProduto = () => {
-        if (produtoSelecionado) {
-            setProdutos((prev) => prev.filter((p) => p.id !== produtoSelecionado.id));
-        }
-        setModalConfirmarExclusaoAberto(false);
-        setProdutoSelecionado(null);
+    const confirmarExclusaoProduto = async () => {
+        if (!produtoSelecionado || salvando) return;
+        setSalvando(true);
+        try {
+            await requisicao(`${API}/${produtoSelecionado.id}`, {method: "DELETE"});
+            setModalConfirmarExclusaoAberto(false);
+            setProdutoSelecionado(null);
+            await carregarProdutos();
+        } catch (e) { alert(e.message); }
+        finally { setSalvando(false); }
     };
 
     return(
@@ -136,7 +159,7 @@ function Produtos() {
                     {/*select de filtro de categoria e o botão "+ Novo produto"*/}
                     <div className="barraFiltroProdutos">
                         <div className="filtroCategoria">
-                            <Select id="selectCategoriaProdutos" required={false} options={[
+                            <Select id="selectCategoriaProdutos" required={false} value={filtroCategoria} onChange={(e) => setFiltroCategoria(e.target.value)} options={[
                                 "Todos",
                                 "Doces finos",
                                 "Bolos",
@@ -172,7 +195,10 @@ function Produtos() {
 
                     {/*quadradinhos com os produtos*/}
                     <div className="listaProdutos">
-                        {produtos.map((produto) => (
+                        {carregando && <p>Carregando produtos...</p>}
+                        {erro && <p>{erro}</p>}
+                        {!carregando && !erro && produtos.length === 0 && <p>Nenhum produto cadastrado.</p>}
+                        {!carregando && !erro && produtos.filter(p => !filtroCategoria || filtroCategoria === "Todos" || p.categoria === filtroCategoria).map((produto) => (
                             <div className="cardProduto" key={produto.id}>
                                 <div
                                     className="imagemProduto"
@@ -183,7 +209,7 @@ function Produtos() {
 
                                 <div className="infoProduto">
                                     <h2 className="nomeProduto">{produto.nome}</h2>
-                                    <p className="qtdIngredientes">{produto.ingredientes || 5} ingredientes na ficha técnica</p>
+                                    <p className="qtdIngredientes">{produto.receita ? "Receita cadastrada" : "Sem receita cadastrada"}</p>
 
                                     <div className="valoresProduto">
                                         <div className="valorProduto">
@@ -302,35 +328,8 @@ function Produtos() {
                                         <div className="campoDetalheModal campoImagemDetalhesModal">
                                             <label>Registrar imagem (opcional)</label>
                                             
-                                            {!editandoProduto ? (
-                                                <div
-                                                    className="imagemProdutoDetalhesModal"
-                                                    style={produtoSelecionado.imagem ? { backgroundImage: `url(${produtoSelecionado.imagem})` } : {}}
-                                                />
-                                            ) : (
-                                                <>
-                                                    <label htmlFor="uploadImagemEdit" className="areaUploadDetalhesEdit">
-                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                                            <path d="M12 16V4" />
-                                                            <path d="M7 9l5-5 5 5" />
-                                                            <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-                                                        </svg>
-                                                        <p className="textoUploadDetalhes">Clique para trocar a imagem</p>
-                                                    </label>
-                                                    <input
-                                                        type="file"
-                                                        id="uploadImagemEdit"
-                                                        accept=".jpg,.jpeg,.png"
-                                                        hidden
-                                                        onChange={(e) => {
-                                                            if (e.target.files && e.target.files[0]) {
-                                                                const urlTemp = URL.createObjectURL(e.target.files[0]);
-                                                                setProdutoSelecionado({ ...produtoSelecionado, imagem: urlTemp });
-                                                            }
-                                                        }}
-                                                    />
-                                                </>
-                                            )}
+                                            <div className="imagemProdutoDetalhesModal" style={produtoSelecionado.imagem ? { backgroundImage: `url(${produtoSelecionado.imagem})` } : {}} />
+                                            {editandoProduto && <p>Envio de imagem ainda não integrado.</p>}
                                         </div>
 
                                         <div className="colunaValoresDetalhesModal">
@@ -372,7 +371,7 @@ function Produtos() {
                                     </button>
                                     <button
                                         type="button"
-                                        className="botaoPreenchidoDetalhesModal"
+                                        className="botaoPreenchidoDetalhesModal" disabled={salvando}
                                         onClick={() => {
                                             if (editandoProduto) {
                                                 salvarEdicaoProduto();
@@ -454,7 +453,7 @@ function Produtos() {
                                 <button
                                     type="button"
                                     className="botaoConfirmarApagarEvento"
-                                    onClick={confirmarExclusaoProduto}
+                                    disabled={salvando} onClick={confirmarExclusaoProduto}
                                 >
                                     Sim, excluir
                                 </button>
@@ -559,10 +558,10 @@ function Produtos() {
                                                     <path d="M7 9l5-5 5 5" />
                                                     <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
                                                 </svg>
-                                                <p className="textoUploadModal">Clique aqui para anexar</p>
-                                                <p className="textoUploadPequenoModal">JPG, PNG (máx. 10MB)</p>
+                                                <p className="textoUploadModal">Envio de imagem ainda não integrado</p>
+                                                <p className="textoUploadPequenoModal">Disponível em uma etapa posterior</p>
                                             </label>
-                                            <input type="file" id="uploadImagemProdutoModal" accept=".jpg,.jpeg,.png" hidden />
+                                            <input type="file" id="uploadImagemProdutoModal" accept=".jpg,.jpeg,.png" hidden disabled />
                                         </div>
 
                                         <div className="colunaValoresModal">
@@ -604,7 +603,7 @@ function Produtos() {
                                     >
                                         Cancelar
                                     </button>
-                                    <button type="submit" className="botaoPreenchidoModal">
+                                    <button type="submit" disabled={salvando} className="botaoPreenchidoModal">
                                         Registrar
                                     </button>
                                 </div>
