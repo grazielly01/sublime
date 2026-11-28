@@ -148,3 +148,5 @@ const quantidade = dados.quantidade !== undefined ? Number(dados.quantidade) : a
     }
   }
 }
+
+module.exports = new EstoqueController();

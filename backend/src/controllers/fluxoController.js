@@ -106,3 +106,5 @@ class FluxoController {
     }
   }
 }
+
+	module.exports = new FluxoController();

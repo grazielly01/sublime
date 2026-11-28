@@ -378,11 +378,8 @@ function FluxoCaixa() {
 
   const movimentos = [...movimentosFormatadosApi, ...movimentosBase];
 
-  const baseCalculo = [
-    { type: "INCOME", amount: 52430 },
-    { type: "EXPENSE", amount: 18220 },
-    ...transacoesApi,
-  ];
+const baseCalculo = transacoesApi;
+
   const resumo = calcularFluxoCaixa(baseCalculo);
   const margemLucro =
     resumo.totalEntradas > 0

@@ -9,27 +9,25 @@ import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Select from "../../componentes/Select/Select.jsx";
 
-const API_PEDIDOS = "http://localhost:3000/pedidos";
-const STORAGE_KEY_PEDIDOS = "pedidos_sweet_sunset";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
-function lerPedidosLocal() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_PEDIDOS);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+async function requisicao(caminho, metodo = "GET", dados) {
+  const resposta = await fetch(`${API_URL}${caminho}`, {
+    method: metodo,
+    ...(dados === undefined ? {} : {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(dados),
+    }),
+  });
+  const resultado = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    throw new Error(resultado?.mensagem || resultado?.error || `Erro HTTP ${resposta.status}`);
   }
+  if (!resultado) throw new Error("Resposta inválida da API.");
+  return resultado;
 }
 
-function salvarPedidosLocal(lista) {
-  try {
-    localStorage.setItem(STORAGE_KEY_PEDIDOS, JSON.stringify(lista));
-    window.dispatchEvent(new Event("sweet-sunset-pedidos-atualizados"));
-  } catch (err) {
-    console.warn("Não foi possível salvar pedidos no localStorage:", err);
-  }
-}
+const API_PEDIDOS = "/pedidos";
 
 function Pedidos() {
   const [pedidos, setPedidos] = useState([]);
@@ -62,55 +60,16 @@ function Pedidos() {
     { label: "Cancelado", value: "CANCELADO" },
   ];
 
-  const atualizarListaESincronizar = (updater) => {
-    setPedidos((prev) => {
-      const proxima = typeof updater === "function" ? updater(prev) : updater;
-      salvarPedidosLocal(proxima);
-      return proxima;
-    });
-  };
-
   const carregarPedidos = async (status) => {
-    const locais = lerPedidosLocal();
-
     try {
-      const response = await fetch(API_PEDIDOS);
-      const result = await response.json();
-
-      const daApi = Array.isArray(result?.data)
-        ? result.data
-        : Array.isArray(result)
-          ? result
-          : [];
-
-      // Mescla API + locais evitando duplicar por id
-      const mapaPorId = new Map();
-      [...daApi, ...locais].forEach((item, idx) => {
-        const chave = item.id ?? `local-${idx}-${item.cliente || item.estabelecimento || ""}`;
-        mapaPorId.set(chave, item);
-      });
-
-      const todosCombinados = Array.from(mapaPorId.values());
-      salvarPedidosLocal(todosCombinados);
-
-      if (status && status !== "TODOS") {
-        setPedidos(
-          todosCombinados.filter(
-            (p) => String(p.status || "").toUpperCase() === status
-          )
-        );
-      } else {
-        setPedidos(todosCombinados);
-      }
+      const resultado = await requisicao(API_PEDIDOS);
+      const lista = Array.isArray(resultado) ? resultado : resultado.data;
+      if (!Array.isArray(lista)) throw new Error("Resposta de pedidos inválida.");
+      setPedidos(status && status !== "TODOS" ? lista.filter((p) => p.status === status) : lista);
+      window.dispatchEvent(new Event("sweet-sunset-pedidos-atualizados"));
     } catch (error) {
-      console.error("Erro ao carregar pedidos da API, usando dados locais:", error);
-      if (status && status !== "TODOS") {
-        setPedidos(
-          locais.filter((p) => String(p.status || "").toUpperCase() === status)
-        );
-      } else {
-        setPedidos(locais);
-      }
+      console.error(error);
+      alert(error.message);
     }
   };
 
@@ -162,9 +121,9 @@ function Pedidos() {
       id: pedido.id,
       cliente: pedido.cliente || pedido.estabelecimento || "",
       status: mapearTextoStatus(pedido.status),
-      prazo: pedido.entrega || "",
+      prazo: pedido.prazo || (pedido.entrega === "A definir" ? "" : pedido.entrega || ""),
       quantidade: String(pedido.itensCount || pedido.itens || "1"),
-      descricao: pedido.descricao || "Sem descrição informada.",
+      descricao: pedido.descricao || "",
     });
     setEditandoPedido(false);
     setModalDetalhesAberto(true);
@@ -172,46 +131,18 @@ function Pedidos() {
 
   const salvarEdicaoPedido = async () => {
     if (!pedidoSelecionado) return;
-
-    const statusCodigo = mapearCodigoStatus(pedidoSelecionado.status);
-    const qtdNum = Number(pedidoSelecionado.quantidade) || 1;
-
-    const pedidoAtualizadoCampos = {
-      cliente: pedidoSelecionado.cliente,
-      status: statusCodigo,
-      itensCount: qtdNum,
-      entrega: pedidoSelecionado.prazo,
-      descricao: pedidoSelecionado.descricao,
-    };
-
-    const todasSalvas = lerPedidosLocal().map((p) =>
-      p.id === pedidoSelecionado.id ? { ...p, ...pedidoAtualizadoCampos } : p
-    );
-    salvarPedidosLocal(todasSalvas);
-
-    setPedidos((prev) => {
-      const mapeados = prev.map((p) =>
-        p.id === pedidoSelecionado.id ? { ...p, ...pedidoAtualizadoCampos } : p
-      );
-      if (filtroAtivo !== "TODOS") {
-        return mapeados.filter(
-          (p) => String(p.status || "").toUpperCase() === filtroAtivo
-        );
-      }
-      return mapeados;
-    });
-
     try {
-      await fetch(`${API_PEDIDOS}/${encodeURIComponent(pedidoSelecionado.id)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(pedidoAtualizadoCampos),
+      await requisicao(`${API_PEDIDOS}/${encodeURIComponent(pedidoSelecionado.id)}`, "PUT", {
+        cliente: pedidoSelecionado.cliente.trim(),
+        status: mapearCodigoStatus(pedidoSelecionado.status),
+        itensCount: Number(pedidoSelecionado.quantidade),
+        entrega: pedidoSelecionado.prazo || null,
+        descricao: pedidoSelecionado.descricao,
       });
-    } catch (error) {
-      console.warn("Não foi possível atualizar pedido na API:", error);
-    }
-
-    setEditandoPedido(false);
+      setEditandoPedido(false);
+      setModalDetalhesAberto(false);
+      await carregarPedidos(filtroAtivo);
+    } catch (error) { alert(error.message); }
   };
 
   const solicitarExclusaoPedido = () => {
@@ -221,75 +152,29 @@ function Pedidos() {
 
   const confirmarExclusaoPedido = async () => {
     if (!pedidoSelecionado) return;
-    const idAlvo = pedidoSelecionado.id;
-
-    const restantesLocais = lerPedidosLocal().filter((p) => p.id !== idAlvo);
-    salvarPedidosLocal(restantesLocais);
-
-    setPedidos((prev) => prev.filter((p) => p.id !== idAlvo));
-
     try {
-      await fetch(`${API_PEDIDOS}/${encodeURIComponent(idAlvo)}`, {
-        method: "DELETE",
-      });
-    } catch (error) {
-      console.warn("Não foi possível excluir pedido na API:", error);
-    }
-
-    setModalConfirmarExclusaoAberto(false);
-    setPedidoSelecionado(null);
+      await requisicao(`${API_PEDIDOS}/${encodeURIComponent(pedidoSelecionado.id)}`, "DELETE");
+      setModalConfirmarExclusaoAberto(false);
+      setPedidoSelecionado(null);
+      await carregarPedidos(filtroAtivo);
+    } catch (error) { alert(error.message); }
   };
 
   const handleRegistrarPedido = async (e) => {
     e.preventDefault();
-
-    const statusCodigo = mapearCodigoStatus(novoPedidoForm.status);
-    const qtd = parseInt(novoPedidoForm.quantidade, 10) || 1;
-    const dataFormatada = novoPedidoForm.prazo
-      ? novoPedidoForm.prazo.replace("T", " ").split("-").reverse().join("/")
-      : "A definir";
-
-    const novoItem = {
-      id: Date.now(),
-      cliente: novoPedidoForm.cliente,
-      status: statusCodigo,
-      itensCount: qtd,
-      entrega: dataFormatada,
-      descricao: novoPedidoForm.descricao,
-      valorTotal: 0,
-    };
-
     try {
-      const res = await fetch(API_PEDIDOS, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(novoItem),
+      await requisicao(API_PEDIDOS, "POST", {
+        cliente: novoPedidoForm.cliente.trim(),
+        status: mapearCodigoStatus(novoPedidoForm.status),
+        itensCount: Number(novoPedidoForm.quantidade),
+        entrega: novoPedidoForm.prazo || null,
+        descricao: novoPedidoForm.descricao,
+        valorTotal: 0,
       });
-      if (res.ok) {
-        const criado = await res.json().catch(() => null);
-        if (criado?.id) novoItem.id = criado.id;
-        if (criado?.data?.id) novoItem.id = criado.data.id;
-      }
-    } catch (error) {
-      console.warn("API offline, adicionando pedido localmente:", error);
-    }
-
-    const baseAtual = lerPedidosLocal();
-    const semDuplicata = baseAtual.filter((p) => p.id !== novoItem.id);
-    salvarPedidosLocal([novoItem, ...semDuplicata]);
-
-    if (filtroAtivo === "TODOS" || filtroAtivo === statusCodigo) {
-      setPedidos((prev) => [novoItem, ...prev]);
-    }
-
-    setNovoPedidoForm({
-      cliente: "",
-      status: "Aguardando",
-      prazo: "",
-      quantidade: "",
-      descricao: "",
-    });
-    setModalNovoPedidoAberto(false);
+      setNovoPedidoForm({ cliente: "", status: "Aguardando", prazo: "", quantidade: "", descricao: "" });
+      setModalNovoPedidoAberto(false);
+      await carregarPedidos(filtroAtivo);
+    } catch (error) { alert(error.message); }
   };
 
   return (
@@ -457,7 +342,8 @@ function Pedidos() {
                       </svg>
                       <Input
                         id="inputPrazo"
-                        value={pedidoSelecionado.prazo}
+                        type="datetime-local"
+                        value={pedidoSelecionado.prazo.length === 10 ? `${pedidoSelecionado.prazo}T00:00` : pedidoSelecionado.prazo}
                         disabled={!editandoPedido}
                         required={false}
                         onChange={(e) =>

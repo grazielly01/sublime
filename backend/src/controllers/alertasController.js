@@ -79,4 +79,4 @@ class AlertasController {
   }
 }
 
-//module.exports = new AlertasController();
+module.exports = new AlertasController();

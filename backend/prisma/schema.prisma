@@ -276,7 +276,7 @@ enum produtos_categ_produto {
 
 enum saidas_tipo_saida {
   fixa
-  variavel
+  variavel @map("variável")
 }
 
 enum cliente_status_cliente {

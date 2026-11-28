@@ -6,16 +6,9 @@ const { PrismaMariaDb } = require('@prisma/adapter-mariadb');
 function getDatabaseConfig() {
   const databaseUrl = process.env.DATABASE_URL;
 
-  if (!databaseUrl) {
-    return {
-      host: '127.0.0.1',
-      port: 3306,
-      user: 'root',
-      password: '',
-      database: 'sublime_db',
-      connectionLimit: 10
-    };
-  }
+if (!databaseUrl) {
+  throw new Error('DATABASE_URL não configurada no arquivo .env');
+}
 
   const url = new URL(databaseUrl);
 
@@ -25,7 +18,10 @@ function getDatabaseConfig() {
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: decodeURIComponent(url.pathname.replace(/^\//, '')),
-    connectionLimit: 10
+    connectionLimit: 3,
+    minimumIdle: 0,
+    connectTimeout: 15000,
+    acquireTimeout: 30000
   };
 }
 

@@ -94,7 +94,7 @@ class CaixaController {
           data: {
             nome_saida: description.trim(),
             data_saida: new Date(`${date}T00:00:00`),
-           tipo_saida: category === 'FIXED' ? 'fixa' : 'variável',
+           tipo_saida: category === 'FIXED' ? 'fixa' : 'variavel',
             valor_saida: valor
           }
         });
@@ -196,3 +196,5 @@ class CaixaController {
     }
     }
 }
+
+module.exports = new CaixaController();

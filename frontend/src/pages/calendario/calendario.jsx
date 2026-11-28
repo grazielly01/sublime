@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./calendario.css";
 import "./registrarEvento.css";
 import "./detalhesEvento.css";
@@ -9,6 +9,13 @@ import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Select from "../../componentes/Select/Select.jsx";
 
+const API = `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/calendario`;
+async function requisitar(caminho = "", metodo = "GET", dados) {
+  const res = await fetch(API + caminho, { method: metodo, ...(dados ? {headers: {"Content-Type": "application/json"}, body: JSON.stringify(dados)} : {}) });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || json.mensagem || "Erro no calendário.");
+  return json;
+}
 function Calendario() {
  const hoje = new Date();
 const [mesAtual, setMesAtual] = useState(hoje.getMonth());
@@ -38,53 +45,14 @@ const [anoAtual, setAnoAtual] = useState(hoje.getFullYear());
 
   const nomesDiasSemana = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"];
 
-  const [eventos, setEventos] = useState([
-    {
-      id: 1,
-      dia: 1,
-      mes: 4,
-      ano: 2026,
-      titulo: "Manutenção banheiro",
-      categoria: "outro",
-      descricao: "Conserto preventivo na torneira e encanamento do banheiro.",
-    },
-    {
-      id: 2,
-      dia: 4,
-      mes: 4,
-      ano: 2026,
-      titulo: "Compra chocolate",
-      categoria: "compra",
-      descricao: "Pedido de 10kg de Chocolate Callebaut ao leite com fornecedor.",
-    },
-    {
-      id: 3,
-      dia: 5,
-      mes: 4,
-      ano: 2026,
-      titulo: "45 Cupcake Red Velvet",
-      categoria: "producao",
-      descricao: "Produzir 45 cupcakes red velvet para encomenda da semana.",
-    },
-    {
-      id: 4,
-      dia: 13,
-      mes: 4,
-      ano: 2026,
-      titulo: "20 Copo Felicidade Sen...",
-      categoria: "producao",
-      descricao: "Produção de 20 Copos da Felicidade sabor Sensação.",
-    },
-    {
-      id: 5,
-      dia: 16,
-      mes: 4,
-      ano: 2026,
-      titulo: "45 Cupcake Red Velvet",
-      categoria: "entrega",
-      descricao: "Produzir 45 cupcakes red velvet e entregar para a Padaria KiPao Gostoso",
-    },
-  ]);
+  const [eventos, setEventos] = useState([]);
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const carregarEventos = async () => {
+    try { const r = await requisitar(); setEventos(r.data); setErro(""); }
+    catch (e) { setErro(e.message); }
+  };
+  useEffect(() => { carregarEventos(); }, []);
 
   const mapearClasseCategoria = (categoriaTexto) => {
     const mapa = {
@@ -118,6 +86,7 @@ const [anoAtual, setAnoAtual] = useState(hoje.getFullYear());
   const abrirDetalhesEvento = (evento) => {
     setEventoSelecionado({
       id: evento.id,
+      origem: evento.origem,
       titulo: evento.titulo,
       categoria: mapearNomeCategoria(evento.categoria),
       prazo: formatarDataISO(evento.dia, evento.mes, evento.ano),
@@ -128,36 +97,14 @@ const [anoAtual, setAnoAtual] = useState(hoje.getFullYear());
   };
 
   // Salva alterações feitas no modal de detalhes
-  const salvarEdicaoEvento = () => {
-    if (!eventoSelecionado) return;
-
-    let diaAtualizado = 1;
-    let mesAtualizado = mesAtual;
-    let anoAtualizado = anoAtual;
-
-    if (eventoSelecionado.prazo && eventoSelecionado.prazo.includes("-")) {
-      const [anoStr, mesStr, diaStr] = eventoSelecionado.prazo.split("-");
-      anoAtualizado = Number(anoStr);
-      mesAtualizado = Number(mesStr) - 1;
-      diaAtualizado = Number(diaStr);
-    }
-
-    setEventos((prev) =>
-      prev.map((ev) =>
-        ev.id === eventoSelecionado.id
-          ? {
-              ...ev,
-              titulo: eventoSelecionado.titulo,
-              categoria: mapearClasseCategoria(eventoSelecionado.categoria),
-              dia: diaAtualizado,
-              mes: mesAtualizado,
-              ano: anoAtualizado,
-              descricao: eventoSelecionado.descricao,
-            }
-          : ev
-      )
-    );
-    setEditandoEvento(false);
+  const salvarEdicaoEvento = async () => {
+    if (!eventoSelecionado || eventoSelecionado.origem || salvando) return;
+    setSalvando(true);
+    try {
+      await requisitar(`/${eventoSelecionado.id}`, "PUT", eventoSelecionado);
+      setEditandoEvento(false);
+      await carregarEventos();
+    } catch (e) { alert(e.message); } finally { setSalvando(false); }
   };
 
   // Abre o pop-up de confirmação de exclusão
@@ -167,50 +114,29 @@ const [anoAtual, setAnoAtual] = useState(hoje.getFullYear());
   };
 
   // Remove o evento definitivamente do calendário
-  const confirmarExclusaoEvento = () => {
-    if (eventoSelecionado) {
-      setEventos((prev) => prev.filter((ev) => ev.id !== eventoSelecionado.id));
-    }
-    setModalConfirmarExclusaoAberto(false);
-    setEventoSelecionado(null);
+  const confirmarExclusaoEvento = async () => {
+    if (!eventoSelecionado || eventoSelecionado.origem || salvando) return;
+    setSalvando(true);
+    try {
+      await requisitar(`/${eventoSelecionado.id}`, "DELETE");
+      setModalConfirmarExclusaoAberto(false);
+      setEventoSelecionado(null);
+      await carregarEventos();
+    } catch (e) { alert(e.message); } finally { setSalvando(false); }
   };
 
-  const handleRegistrarEvento = (e) => {
+  const handleRegistrarEvento = async (e) => {
     e.preventDefault();
-
-    let diaEvento = 1;
-    let mesEvento = mesAtual;
-    let anoEvento = anoAtual;
-
-    if (novoEventoForm.prazo) {
-      if (novoEventoForm.prazo.includes("-")) {
-        const [anoStr, mesStr, diaStr] = novoEventoForm.prazo.split("-");
-        anoEvento = Number(anoStr);
-        mesEvento = Number(mesStr) - 1;
-        diaEvento = Number(diaStr);
-      } else if (novoEventoForm.prazo.includes("/")) {
-        const [diaStr, mesStr, anoStr] = novoEventoForm.prazo.split("/");
-        diaEvento = Number(diaStr);
-        mesEvento = Number(mesStr) - 1;
-        anoEvento = Number(anoStr);
-      }
-    }
-
-    const novoItem = {
-      id: Date.now(),
-      dia: diaEvento,
-      mes: mesEvento,
-      ano: anoEvento,
-      titulo: novoEventoForm.titulo,
-      categoria: mapearClasseCategoria(novoEventoForm.categoria),
-      descricao: novoEventoForm.descricao,
-    };
-
-    setEventos((prev) => [...prev, novoItem]);
-    setMesAtual(mesEvento);
-    setAnoAtual(anoEvento);
-    setNovoEventoForm({ titulo: "", categoria: "Produção", prazo: "", descricao: "" });
-    setModalNovoEventoAberto(false);
+    if (salvando) return;
+    setSalvando(true);
+    try {
+      const novo = await requisitar("", "POST", novoEventoForm);
+      setMesAtual(novo.mes);
+      setAnoAtual(novo.ano);
+      setNovoEventoForm({ titulo: "", categoria: "Produção", prazo: "", descricao: "" });
+      setModalNovoEventoAberto(false);
+      await carregarEventos();
+    } catch (e) { alert(e.message); } finally { setSalvando(false); }
   };
 
  const anos = [];
@@ -273,6 +199,7 @@ for (let ano = hoje.getFullYear() - 5; ano <= hoje.getFullYear() + 50; ano++) {
           </div>
 
           {/* janela branca com o calendário */}
+          {erro && <p role="alert">{erro} <button type="button" onClick={carregarEventos}>Tentar novamente</button></p>}
           <div className="janelaCalendario">
             {/* cabeçalho */}
             <div className="cabecalhoCalendario">
@@ -470,7 +397,7 @@ for (let ano = hoje.getFullYear() - 5; ano <= hoje.getFullYear() + 50; ano++) {
                   </div>
                 </div>
 
-                <div className="botoesDetalhesEvento">
+                {eventoSelecionado.origem ? <p>Este compromisso vem de pedidos ou produção. Edite-o na página de origem.</p> : <div className="botoesDetalhesEvento">
                   <div
                     className="botaoContorno"
                     onClick={solicitarExclusaoEvento}
@@ -492,7 +419,7 @@ for (let ano = hoje.getFullYear() - 5; ano <= hoje.getFullYear() + 50; ano++) {
                       texto={editandoEvento ? "Salvar" : "Editar"}
                     />
                   </div>
-                </div>
+                </div>}
               </div>
             </div>
           </div>

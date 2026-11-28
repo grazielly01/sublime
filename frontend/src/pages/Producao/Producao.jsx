@@ -1,20 +1,37 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./Producao.css";
 import "./registrarProducao.css";
 import "./excluirOrdem.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 
-const initialOrders = [
-  { id: 1, name: "Brigadeiro Gourmet", team: "Equipe A", total: 480, done: 360, status: "Em andamento", time: "45 min restantes", prazo: "2026-08-20", kind: "progressing" },
-  { id: 2, name: "Cupcake Red Velvet", team: "Equipe B", total: 200, done: 200, status: "Concluído", time: "Finalizado às 10h12", prazo: "2026-08-20", kind: "finished" },
-  { id: 3, name: "Torta de Limão 22cm", team: "Equipe A", total: 18, done: 6, status: "Em andamento", time: "1h 20min restantes", prazo: "2026-08-21", kind: "progressing" },
-  { id: 4, name: "Copo da Felicidade 250ml", team: "Equipe C", total: 120, done: 0, status: "Na fila", time: "Iniciar 14h00", prazo: "2026-08-21", kind: "queued" },
-  { id: 5, name: "Bolo de Chocolate 1kg", team: "Equipe B", total: 30, done: 0, status: "Na fila", time: "Iniciar 15h30", prazo: "2026-08-22", kind: "queued" },
-];
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+async function requisicao(caminho, metodo = "GET", dados) {
+  const resposta = await fetch(`${API_URL}${caminho}`, {
+    method: metodo,
+    ...(dados === undefined ? {} : {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(dados),
+    }),
+  });
+  const resultado = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    throw new Error(resultado?.mensagem || resultado?.error || `Erro HTTP ${resposta.status}`);
+  }
+  if (!resultado) throw new Error("Resposta inválida da API.");
+  return resultado;
+}
+
+const API_PRODUCAO = "/producao";
+
+function mapearOrdem(item) {
+  const status = { NA_FILA: ["Na fila", "queued"], EM_ANDAMENTO: ["Em andamento", "progressing"], CONCLUIDO: ["Concluído", "finished"] }[item.status] || ["Na fila", "queued"];
+  return { id: item.id, name: item.produto, team: item.equipe || "Equipe não informada", total: item.quantidadeTotal, done: item.quantidadeFeita, status: status[0], kind: status[1], prazo: item.prazo || "", time: item.tempoEstimado || "" };
+}
 
 export default function Producao() {
-  const [orders, setOrders] = useState(initialOrders);
+  const [orders, setOrders] = useState([]);
 
   // Estados do pop-up Registrar Nova Ordem
   const [modalNovaOrdemAberto, setModalNovaOrdemAberto] = useState(false);
@@ -37,28 +54,26 @@ export default function Producao() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmitNovaOrdem = (e) => {
+  const carregarOrdens = async () => {
+    try {
+      const dados = await requisicao(API_PRODUCAO);
+      if (!Array.isArray(dados.fila)) throw new Error("Resposta de produção inválida.");
+      const lista = dados.fila.map(mapearOrdem);
+      setOrders(lista);
+      return lista;
+    } catch (error) { alert(error.message); }
+  };
+
+  useEffect(() => { carregarOrdens(); }, []);
+
+  const handleSubmitNovaOrdem = async (e) => {
     e.preventDefault();
-    const qtdNumerica = parseInt(form.quantidade, 10) || 1;
-    const dataFormatada = form.prazo
-      ? form.prazo.split("-").reverse().join("/")
-      : "Hoje";
-
-    const novaOrdem = {
-      id: Date.now(),
-      name: form.nome,
-      team: "Equipe A",
-      total: qtdNumerica,
-      done: 0,
-      status: "Na fila",
-      time: `Prazo: ${dataFormatada}`,
-      prazo: form.prazo || "2026-08-20",
-      kind: "queued",
-    };
-
-    setOrders((prev) => [novaOrdem, ...prev]);
-    setForm({ nome: "", quantidade: "", prazo: "" });
-    setModalNovaOrdemAberto(false);
+    try {
+      await requisicao(API_PRODUCAO, "POST", { produto: form.nome.trim(), quantidadeTotal: Number(form.quantidade), prazo: form.prazo });
+      setForm({ nome: "", quantidade: "", prazo: "" });
+      setModalNovaOrdemAberto(false);
+      await carregarOrdens();
+    } catch (error) { alert(error.message); }
   };
 
   const abrirDetalhesOrdem = (order) => {
@@ -67,11 +82,14 @@ export default function Producao() {
     setModalDetalhesOrdemAberto(true);
   };
 
-  const salvarEdicaoOrdem = () => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === ordemSelecionada.id ? ordemSelecionada : o))
-    );
-    setEditandoOrdem(false);
+  const salvarEdicaoOrdem = async () => {
+    if (!ordemSelecionada) return;
+    try {
+      await requisicao(`${API_PRODUCAO}/${encodeURIComponent(ordemSelecionada.id)}`, "PUT", { produto: ordemSelecionada.name.trim(), quantidadeTotal: Number(ordemSelecionada.total), prazo: ordemSelecionada.prazo });
+      setEditandoOrdem(false);
+      setModalDetalhesOrdemAberto(false);
+      await carregarOrdens();
+    } catch (error) { alert(error.message); }
   };
 
   const solicitarExclusaoOrdem = () => {
@@ -79,39 +97,27 @@ export default function Producao() {
     setModalConfirmarExclusaoAberto(true);
   };
 
-  const confirmarExclusaoOrdem = () => {
-    if (ordemSelecionada) {
-      setOrders((prev) => prev.filter((o) => o.id !== ordemSelecionada.id));
-    }
-    setModalConfirmarExclusaoAberto(false);
-    setOrdemSelecionada(null);
+  const confirmarExclusaoOrdem = async () => {
+    if (!ordemSelecionada) return;
+    try {
+      await requisicao(`${API_PRODUCAO}/${encodeURIComponent(ordemSelecionada.id)}`, "DELETE");
+      setModalConfirmarExclusaoAberto(false);
+      setOrdemSelecionada(null);
+      await carregarOrdens();
+    } catch (error) { alert(error.message); }
   };
 
-  function updateOrder(index, changes) {
-    setOrders((current) =>
-      current.map((order, pos) =>
-        pos === index ? { ...order, ...changes } : order
-      )
-    );
+  async function alterarStatus(index, status) {
+    const ordem = orders[index];
+    if (!ordem) return;
+    try {
+      await requisicao(`${API_PRODUCAO}/${encodeURIComponent(ordem.id)}/status`, "PATCH", { status });
+      await carregarOrdens();
+    } catch (error) { alert(error.message); }
   }
 
-  function startOrder(index) {
-    updateOrder(index, {
-      kind: "progressing",
-      status: "Em andamento",
-      time: "1h 30min restantes",
-    });
-  }
-
-  function finishOrder(index) {
-    const order = orders[index];
-    updateOrder(index, {
-      done: order.total,
-      kind: "finished",
-      status: "Concluído",
-      time: "Finalizado agora",
-    });
-  }
+  function startOrder(index) { return alterarStatus(index, "EM_ANDAMENTO"); }
+  function finishOrder(index) { return alterarStatus(index, "CONCLUIDO"); }
 
   // Cálculo dinâmico da Meta do Dia com base nas ordens
   const totalMetaUnidades = orders.reduce((acc, o) => acc + (Number(o.total) || 0), 0);
@@ -171,8 +177,8 @@ export default function Producao() {
 
           <article className="metric">
             <div className="metric-label">PERDAS HOJE</div>
-            <div className="metric-number">2,1%</div>
-            <div className="metric-text">Dentro do esperado (≤ 4%)</div>
+            <div className="metric-number">—</div>
+            <div className="metric-text">Sem dados de perdas</div>
           </article>
         </section>
 
@@ -366,7 +372,7 @@ export default function Producao() {
                       <span>Prazo</span>
                       <input
                         type="date"
-                        value={ordemSelecionada.prazo || "2026-08-20"}
+                        value={ordemSelecionada.prazo || ""}
                         readOnly={!editandoOrdem}
                         onChange={(e) =>
                           setOrdemSelecionada({ ...ordemSelecionada, prazo: e.target.value })

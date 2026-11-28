@@ -7,7 +7,25 @@ import Header from "../../componentes/Header/Header.jsx";
 import Select from "../../componentes/Select/Select.jsx";
 import { useState, useEffect } from "react";
 
-const API_ESTOQUE = "http://localhost:3000/estoque";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+async function requisicao(caminho, metodo = "GET", dados) {
+  const resposta = await fetch(`${API_URL}${caminho}`, {
+    method: metodo,
+    ...(dados === undefined ? {} : {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(dados),
+    }),
+  });
+  const resultado = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    throw new Error(resultado?.mensagem || resultado?.error || `Erro HTTP ${resposta.status}`);
+  }
+  if (!resultado) throw new Error("Resposta inválida da API.");
+  return resultado;
+}
+
+const API_ESTOQUE = "/estoque";
 
 function Estoque() {
   const [insumos, setInsumos] = useState([]);
@@ -56,52 +74,49 @@ function Estoque() {
   }, []);
 
 
-  const normalizarDataParaISO = (textoData) => {
-  const limpo = String(textoData || "").trim();
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(limpo)) {
-    const [dia, mes, ano] = limpo.split("/");
-    return `${ano}-${mes}-${dia}`;
-  }
-  return limpo;
-};
+  const normalizarDataParaISO = (valor) => {
+    let texto = String(valor || "").trim().split("T")[0];
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(texto)) {
+      texto = texto.split("/").reverse().join("-");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) throw new Error("Informe a validade no formato DD/MM/AAAA.");
+    const data = new Date(`${texto}T00:00:00.000Z`);
+    if (!Number.isFinite(data.getTime()) || data.toISOString().slice(0, 10) !== texto) {
+      throw new Error("Data de validade inválida.");
+    }
+    return texto;
+  };
 
-  const carregarEstoque = () => {
+  const carregarEstoque = async () => {
     setCarregando(true);
     setErro("");
-    fetch(API_ESTOQUE)
-      .then((resposta) => {
-        if (!resposta.ok) {
-          throw new Error("Erro ao buscar os insumos");
-        }
-        return resposta.json();
-      })
-      .then((dados) => {
-        if (Array.isArray(dados?.data)) {
-          setInsumos(dados.data);
-        } else if (Array.isArray(dados)) {
-          setInsumos(dados);
-        } else {
-          setInsumos([]);
-        }
-      })
-      .catch((err) => {
-        console.error(err);
-        setErro("Não foi possível carregar o estoque.");
-      })
-      .finally(() => {
-        setCarregando(false);
-      });
+    try {
+      const dados = await requisicao(API_ESTOQUE);
+      const lista = Array.isArray(dados) ? dados : dados.data;
+      if (!Array.isArray(lista)) throw new Error("Resposta de estoque inválida.");
+      setInsumos(lista);
+    } catch (err) {
+      setErro(err.message);
+      console.error(err);
+    } finally {
+      setCarregando(false);
+    }
   };
 
   const parseMoeda = (valor) => {
-    if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
-    const limpo = String(valor ?? "0")
-      .replace(/R\$/gi, "")
-      .replace(/\s+/g, "")
-      .replace(/\./g, "")
-      .replace(",", ".");
-    const num = Number(limpo);
-    return Number.isFinite(num) ? num : 0;
+    let texto = String(valor ?? "").replace(/R\$/gi, "").replace(/\s+/g, "");
+    if (texto.includes(",")) texto = texto.replace(/\./g, "").replace(",", ".");
+    const num = Number(texto);
+    if (!texto || !Number.isFinite(num) || num < 0) throw new Error("Informe um custo válido.");
+    return num;
+  };
+
+  const quantidadeValida = (valor) => {
+    const num = Number(valor);
+    if (String(valor).trim() === "" || !Number.isInteger(num) || num < 0) {
+      throw new Error("Informe quantidades inteiras e não negativas.");
+    }
+    return num;
   };
 
   const formatarDataBR = (dataIso) => {
@@ -126,44 +141,26 @@ function Estoque() {
     return statusLower === "repor" || Number(item.quantidade) <= Number(item.minimo);
   };
 
-  const handleRegistrarInsumo = (e) => {
+  const handleRegistrarInsumo = async (e) => {
     e.preventDefault();
-
-    const qtdNum = Number(quantidade) || 0;
-    const minNum = Number(minimo) || 0;
-
-    const novoInsumo = {
-      nome,
-      validade,
-      lote,
-      categoria: categoria || "Outros",
-      custo: parseMoeda(custo),
-      quantidade: qtdNum,
-      minimo: minNum,
-      status: qtdNum <= minNum ? "Repor" : "OK",
-    };
-
-    fetch(API_ESTOQUE, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(novoInsumo),
-    })
-      .then((res) => {
-        if (res.ok) {
-          setModalNovoInsumoAberto(false);
-          setNome("");
-          setValidade("");
-          setLote("");
-          setCategoria("");
-          setCusto("");
-          setQuantidade("");
-          setMinimo("");
-          carregarEstoque();
-        } else {
-          alert("Erro ao salvar insumo.");
-        }
-      })
-      .catch((err) => console.error(err));
+    try {
+      await requisicao(API_ESTOQUE, "POST", {
+        nome: nome.trim(),
+        validade: normalizarDataParaISO(validade),
+        lote: lote.trim(),
+        categoria: categoria || "Outros",
+        custo: parseMoeda(custo),
+        quantidade: quantidadeValida(quantidade),
+        minimo: quantidadeValida(minimo),
+      });
+      setModalNovoInsumoAberto(false);
+      setNome(""); setValidade(""); setLote(""); setCategoria("");
+      setCusto(""); setQuantidade(""); setMinimo("");
+      await carregarEstoque();
+    } catch (err) {
+      alert(err.message);
+      console.error(err);
+    }
   };
 
   const abrirDetalhes = (insumo) => {
@@ -195,111 +192,53 @@ function Estoque() {
     setRepondoInsumo(false);
   };
 
-  const persistirAtualizacaoInsumo = async (id, payloadAtualizado) => {
-    if (!id) {
-      setInsumos((prev) =>
-        prev.map((item) =>
-          item === insumoSelecionado ? { ...item, ...payloadAtualizado } : item
-        )
-      );
-      setInsumoSelecionado((prev) => (prev ? { ...prev, ...payloadAtualizado } : prev));
-      return true;
-    }
-
-    const res = await fetch(`${API_ESTOQUE}/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payloadAtualizado),
-    });
-
-    if (!res.ok) {
-      throw new Error("Erro ao atualizar insumo.");
-    }
-
+  const persistirAtualizacaoInsumo = async (id, payload) => {
+    if (!id) throw new Error("Insumo sem ID do banco.");
+    const resultado = await requisicao(`${API_ESTOQUE}/${encodeURIComponent(id)}`, "PUT", payload);
+    if (resultado.data) setInsumoSelecionado(resultado.data);
     await carregarEstoque();
-    setInsumoSelecionado((prev) => (prev ? { ...prev, ...payloadAtualizado } : prev));
-    return true;
   };
 
   const handleSalvarDetalhes = async () => {
     if (!insumoSelecionado) return;
-    const qtdNum = Number(formDetalhes.quantidade) || 0;
-    const minNum = Number(formDetalhes.minimo) || 0;
-
-    const payload = {
-      ...insumoSelecionado,
-      nome: formDetalhes.nome.trim(),
-      validade: formDetalhes.validade.trim(),
-      lote: formDetalhes.lote.trim(),
-      categoria: formDetalhes.categoria || "Outros",
-      custo: parseMoeda(formDetalhes.custo),
-      quantidade: qtdNum,
-      minimo: minNum,
-      status: qtdNum <= minNum ? "Repor" : "OK",
-    };
-
     try {
-      await persistirAtualizacaoInsumo(insumoSelecionado.id, payload);
+      await persistirAtualizacaoInsumo(insumoSelecionado.id, {
+        nome: formDetalhes.nome.trim(),
+        validade: normalizarDataParaISO(formDetalhes.validade),
+        lote: formDetalhes.lote.trim(),
+        categoria: formDetalhes.categoria || "Outros",
+        custo: parseMoeda(formDetalhes.custo),
+        quantidade: quantidadeValida(formDetalhes.quantidade),
+        minimo: quantidadeValida(formDetalhes.minimo),
+      });
       setEditandoInsumo(false);
-    } catch (err) {
-      alert(err.message);
-    }
+    } catch (err) { alert(err.message); }
   };
 
   const handleConfirmarReposicao = async (e) => {
     e.preventDefault();
     if (!insumoSelecionado) return;
-
-    const adicionarQtd = Number(qtdReposicao) || 0;
-    if (adicionarQtd <= 0) {
-      alert("Informe uma quantidade válida para repor.");
-      return;
-    }
-
-    const novaQuantidade = Number(insumoSelecionado.quantidade || 0) + adicionarQtd;
-    const minNum = Number(insumoSelecionado.minimo || 0);
-    const novoStatus = novaQuantidade <= minNum ? "Repor" : "OK";
-
-    const payload = {
-      ...insumoSelecionado,
-      quantidade: novaQuantidade,
-      status: novoStatus,
-    };
-
     try {
-      await persistirAtualizacaoInsumo(insumoSelecionado.id, payload);
+      const adicionarQtd = quantidadeValida(qtdReposicao);
+      if (adicionarQtd <= 0) throw new Error("Informe uma quantidade válida para repor.");
+      const novaQuantidade = Number(insumoSelecionado.quantidade || 0) + adicionarQtd;
+      await persistirAtualizacaoInsumo(insumoSelecionado.id, { quantidade: novaQuantidade });
       setFormDetalhes((prev) => ({ ...prev, quantidade: String(novaQuantidade) }));
       setRepondoInsumo(false);
-    } catch (err) {
-      alert(err.message);
-    }
+    } catch (err) { alert(err.message); }
   };
 
   const handleConfirmarExclusao = async () => {
     if (!insumoSelecionado) return;
     setExcluindoInsumo(true);
-
     try {
-      if (insumoSelecionado.id) {
-        const res = await fetch(
-          `${API_ESTOQUE}/${encodeURIComponent(insumoSelecionado.id)}`,
-          { method: "DELETE" }
-        );
-        if (!res.ok && res.status !== 404) {
-          throw new Error("Erro ao excluir insumo.");
-        }
-        await carregarEstoque();
-      } else {
-        setInsumos((prev) => prev.filter((item) => item !== insumoSelecionado));
-      }
-
+      if (!insumoSelecionado.id) throw new Error("Insumo sem ID do banco.");
+      await requisicao(`${API_ESTOQUE}/${encodeURIComponent(insumoSelecionado.id)}`, "DELETE");
+      await carregarEstoque();
       setModalApagarAberto(false);
       fecharDetalhes();
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setExcluindoInsumo(false);
-    }
+    } catch (err) { alert(err.message); }
+    finally { setExcluindoInsumo(false); }
   };
 
   const insumosFiltrados = Array.isArray(insumos)
