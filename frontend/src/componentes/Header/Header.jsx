@@ -1,37 +1,60 @@
-/*
-ESSE ARQUIVO É PARA A CRIAÇÃO DO COMPONENTE HEADER (SERÁ USADO EM TODAS AS PÁGINAS DO PROJETO):
-Utilizado para mostrar a logo da indústria e seu nome no topo do sistema
-*/
+import "./Header.css";
+import { useNavigate } from "react-router-dom";
 
-import "./Header.css"; /*Importando CSS base do Header*/
-
-function Header({ /*criando o componente como function*/
-
-    nomeIndustria = "Nome da indústria", /*variável para nome da industria; e caso nenhum nome seja informado, aparecerá esse como padrão*/
-    logoIndustria, /*imagem da logo da indústria*/
-
+function Header({
+  nomeIndustria = "Nome da indústria",
+  logoIndustria,
+  temNotificacoes = true,
+  aoClicarNotificacoes,
 }) {
+  const navigate = useNavigate();
 
-    return (
-        /*Essa div abaixo só serve como uma caixinha pra guardar esse componente Header*/
-        <div className="divHeader">
+  const lidarCliqueNotificacao = () => {
+    if (aoClicarNotificacoes) {
+      aoClicarNotificacoes();
+      return;
+    }
+    navigate("/alertas");
+  };
 
-            <header className="header">  {/*criando o header em si*/}
-                <div className="logoIndustria">  {/*Bolinha onde ficará a logo da indústria*/}
+  return (
+    <div className="divHeader">
+      <header className="header">
+        <div className="grupoMarcaHeader">
+          <div className="logoIndustria">
+            {logoIndustria ? (
+              <img src={logoIndustria} alt={nomeIndustria} className="imagemLogo" />
+            ) : (
+              <div className="logoVazia"></div>
+            )}
+          </div>
 
-                    {logoIndustria ? (   /* ?: SE existir algo em logoIndustria, então... */
-                        <img src={logoIndustria} className="imagemLogo" /> ) /*src: busca a logo da indústria; className: classe da imagem */
-
-                    : (   /*: SENÃO, então... */
-                        <div className="logoVazia"></div> )}   {/*Aparece logo vazio (pq é caso a empresa ainda não tenha cadastrado uma logo)*/}
-                    
-                </div>
-
-                <h2 className="nomeIndustria">{nomeIndustria}</h2>  {/*Nome da indústria*/}
-                    
-            </header>
+          <h2 className="nomeIndustria">{nomeIndustria}</h2>
         </div>
-    );
+
+        <button
+          type="button"
+          className="botaoNotificacaoHeader"
+          onClick={lidarCliqueNotificacao}
+          aria-label="Notificações"
+          title="Notificações"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+          {temNotificacoes && <span className="pontoNotificacaoHeader" />}
+        </button>
+      </header>
+    </div>
+  );
 }
 
 export default Header;

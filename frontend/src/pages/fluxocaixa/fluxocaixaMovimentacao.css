@@ -40,7 +40,7 @@
   cursor: pointer;
   flex-shrink: 0;
   border-radius: 50%;
-  transition: background 0.15s ease, transform 0.15s ease;
+  transition: background 0.5s ease, transform 0.5s ease;
 }
 
 .botaoVoltarMovimentacao:hover {
@@ -55,7 +55,7 @@
 
 .tituloFluxoCaixaMovimentacao {
   color: #8e0d24;
-  font: 700 32px "Playfair Display", serif;
+  font: 700 32px "Playfair Poppins";
   margin: 0;
 }
 
@@ -118,6 +118,8 @@
   padding: 14px 4px;
   border-top: 1px solid #f1dddd;
   transition: background 0.15s ease;
+    margin-right: 30px;
+
 }
 
 .grupoMovimentacoes:first-child .itensGrupo .movimentacao:first-child {
@@ -166,7 +168,7 @@
 
 .textoMovimentacao strong {
   display: block;
-  font: 600 14.5px "Inter", sans-serif;
+  font: 600 14.5px "Inter";
   color: #241416;
   margin-bottom: 3px;
 }
@@ -176,7 +178,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font: 400 12px "Inter", sans-serif;
+  font: 400 12px "Inter";
   color: #8b656b;
 }
 
@@ -190,7 +192,7 @@
 
 .valorMovimentacaoCompleta {
   white-space: nowrap;
-  font: 700 15px "Inter", sans-serif;
+  font: 700 15px "Inter";
   flex-shrink: 0;
 }
 
@@ -217,3 +219,7 @@
     font-size: 24px;
   }
 }
+
+
+
+

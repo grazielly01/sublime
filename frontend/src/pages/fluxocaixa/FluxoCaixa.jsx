@@ -10,6 +10,7 @@ import { useState, useEffect } from "react";
 
 const API_CAIXA = "http://localhost:3000/caixa";
 const STORAGE_KEY = "sublime_fluxo_caixa";
+const STORAGE_EDICOES_CAIXA = "sublime_edicoes_caixa";
 const STORAGE_DESPESAS_FIXAS_VARIAVEIS = "sublime_despesas_fixas_variaveis";
 
 const DESPESAS_FIXAS_PADRAO = [
@@ -78,6 +79,28 @@ function salvarLocal(lista) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
 }
 
+function lerEdicoesCaixa() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_EDICOES_CAIXA) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function salvarEdicaoCaixa(id, dados) {
+  if (!id) return;
+  const atuais = lerEdicoesCaixa();
+  atuais[String(id)] = { ...atuais[String(id)], ...dados, id };
+  localStorage.setItem(STORAGE_EDICOES_CAIXA, JSON.stringify(atuais));
+}
+
+function removerEdicaoCaixa(id) {
+  if (!id) return;
+  const atuais = lerEdicoesCaixa();
+  delete atuais[String(id)];
+  localStorage.setItem(STORAGE_EDICOES_CAIXA, JSON.stringify(atuais));
+}
+
 function parseValorMoeda(valor) {
   if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
   const limpo = String(valor ?? "0")
@@ -133,6 +156,7 @@ async function cadastrarTransacao(dados) {
 }
 
 async function atualizarTransacao(id, dados) {
+  salvarEdicaoCaixa(id, dados);
   try {
     const response = await fetch(`${API_CAIXA}/${encodeURIComponent(id)}`, {
       method: "PUT",
@@ -167,6 +191,14 @@ async function atualizarTransacao(id, dados) {
 
 async function listarTransacoes() {
   const locais = lerLocal();
+  const edicoes = lerEdicoesCaixa();
+
+  const aplicarEdicao = (item) => {
+    if (!item?.id) return item;
+    const override = edicoes[String(item.id)];
+    return override ? { ...item, ...override } : item;
+  };
+
   try {
     const response = await fetch(API_CAIXA, {
       headers: { Accept: "application/json" },
@@ -178,17 +210,20 @@ async function listarTransacoes() {
     }
 
     const resultado = texto ? JSON.parse(texto) : [];
-    const apiLista = Array.isArray(resultado) ? resultado : resultado.data || [];
+    const apiLista = (Array.isArray(resultado) ? resultado : resultado.data || []).map(aplicarEdicao);
     const idsApi = new Set(apiLista.map((i) => String(i.id)));
-    const apenasLocais = locais.filter((i) => !idsApi.has(String(i.id)));
+    const apenasLocais = locais
+      .filter((i) => !idsApi.has(String(i.id)))
+      .map(aplicarEdicao);
     return [...apenasLocais, ...apiLista];
   } catch (error) {
     console.warn("API do caixa indisponível; usando dados locais.", error.message);
-    return locais;
+    return locais.map(aplicarEdicao);
   }
 }
 
 async function excluirTransacao(id) {
+  removerEdicaoCaixa(id);
   try {
     const response = await fetch(`${API_CAIXA}/${encodeURIComponent(id)}`, {
       method: "DELETE",
@@ -433,7 +468,6 @@ function FluxoCaixa() {
   const [despesasFixas, setDespesasFixas] = useState(dadosDespesasIniciais.fixas);
   const [despesasVariaveis, setDespesasVariaveis] = useState(dadosDespesasIniciais.variaveis);
 
-  // Estados do menu de três pontinhos e modos ("editar" | "excluir" | null)
   const [menuFixasAberto, setMenuFixasAberto] = useState(false);
   const [menuVariaveisAberto, setMenuVariaveisAberto] = useState(false);
   const [modoFixas, setModoFixas] = useState(null);
@@ -486,7 +520,6 @@ function FluxoCaixa() {
   const [nomeArquivoSaida, setNomeArquivoSaida] = useState("");
   const [nomeArquivoEntrada, setNomeArquivoEntrada] = useState("");
 
-  // Ações do menu de Despesas Fixas
   const abrirAdicionarFixa = () => {
     setMenuFixasAberto(false);
     const base = despesasFixas.map((item) => ({
@@ -542,7 +575,6 @@ function FluxoCaixa() {
     salvarDespesasFixasVariaveis(atualizadas, despesasVariaveis);
   };
 
-  // Ações do menu de Despesas Variáveis
   const abrirAdicionarVariavel = () => {
     setMenuVariaveisAberto(false);
     const base = despesasVariaveis.map((item) => ({
@@ -963,7 +995,8 @@ function FluxoCaixa() {
       reactKey: m.baseKey,
     }));
 
-  const movimentos = movimentosFormatadosApi;
+  const movimentos = [...movimentosFormatadosApi, ...movimentosBaseFormatados];
+  const movimentosResumo = movimentos.slice(0, 5);
 
   const hoje = new Date();
   const mesSistema = hoje.getMonth() + 1;
@@ -1016,7 +1049,6 @@ function FluxoCaixa() {
   const formatarMoeda = (num) =>
     Number(num).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-  // Totais e percentuais dinâmicos de Despesas fixas x despesas variáveis
   const listaFixasAtiva =
     modoFixas === "editar"
       ? rascunhoFixas.map((item) => ({
@@ -1045,7 +1077,6 @@ function FluxoCaixa() {
   const percFixasTexto = percFixasNumero.toFixed(1).replace(".", ",");
   const percVariaveisTexto = percVariaveisNumero.toFixed(1).replace(".", ",");
 
-  // Conexão dinâmica de Maiores despesas com Despesas fixas e variáveis
   const despesasCompletas = [
     ...listaFixasAtiva.map((item) => ({
       nome: item.nome,
@@ -1400,13 +1431,10 @@ function FluxoCaixa() {
             <div className="cardMovimentacoes">
               <div className="cabecalhoCardFluxo cabecalhoLista">
                 <h2>Movimentações recentes</h2>
-                <button type="button" onClick={() => setModalMovimentacoesAberto(true)}>
-                  Ver todas
-                </button>
               </div>
 
               <div className="listaMovimentacoes">
-                {movimentos.map((m, i) => (
+                {movimentosResumo.map((m, i) => (
                   <div
                     className="movimentacao"
                     key={m.reactKey || `movimento-${i}`}
@@ -1437,14 +1465,21 @@ function FluxoCaixa() {
                   </div>
                 ))}
               </div>
+
+              <div className="rodapeVerMaisMovimentacoes">
+                <button
+                  type="button"
+                  className="botaoVerMaisDiscreto"
+                  onClick={() => setModalMovimentacoesAberto(true)}
+                >
+                  Ver mais
+                </button>
+              </div>
             </div>
 
             <div className="cardMovimentacoes">
               <div className="cabecalhoCardFluxo cabecalhoLista">
                 <h2>Maiores despesas</h2>
-                <button type="button" onClick={() => setModalDespesasAberto(true)}>
-                  Ver todas
-                </button>
               </div>
 
               <div className="listaMovimentacoes">
@@ -1457,6 +1492,16 @@ function FluxoCaixa() {
                     <span className="valorSaida">{d.valor}</span>
                   </div>
                 ))}
+              </div>
+
+              <div className="rodapeVerMaisMovimentacoes">
+                <button
+                  type="button"
+                  className="botaoVerMaisDiscreto"
+                  onClick={() => setModalDespesasAberto(true)}
+                >
+                  Ver mais
+                </button>
               </div>
             </div>
           </section>
