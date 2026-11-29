@@ -29,11 +29,13 @@
 
 .tudoConfiguracoes .tudoMenosSidebarConfiguracoes {
   position: fixed;
+  
 }
 
 .tudoConfiguracoes .conteudoConfiguracoes {
   padding-top: 7.5%;
   box-sizing: border-box;
+   margin-left: 68px;
 }
 
 .tudoConfiguracoes .conteudoConfiguracoes2 {

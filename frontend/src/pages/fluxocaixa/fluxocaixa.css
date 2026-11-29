@@ -1,4 +1,4 @@
-/* VARIÁVEIS */
+
 :root {
   --cor-primaria: #8E1027;
   --cor-primaria-hover: #6f0c1e;
@@ -47,6 +47,7 @@
   margin: 0 auto;
   padding: 56px 6px 60px;
   box-sizing: border-box;
+  margin-left: -10px;
 }
 
 .tudoFluxoCaixa :focus-visible {
@@ -265,9 +266,7 @@
   transform: translateY(0);
 }
 
-/* =====================================================
-   GRÁFICO DE BARRAS (CORRIGIDO E SUAVE)
-===================================================== */
+/* GRÁFICO DE BARRAS */
 .graficoBarras {
   height: 230px;
   display: flex;
@@ -381,9 +380,7 @@
   white-space: nowrap;
 }
 
-/* =====================================================
-   GRÁFICO DE LINHA — EVOLUÇÃO DO SALDO (CORRIGIDO)
-===================================================== */
+/* GRÁFICO DE LINHA */
 .graficoLinha {
   height: 235px;
   position: relative;
@@ -497,10 +494,14 @@
   grid-template-columns: 1fr 1fr;
   gap: 20px;
   margin-bottom: 18px;
+  align-items: stretch;
 }
 
 .cardMovimentacoes {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
 }
 
 .cabecalhoLista {
@@ -508,34 +509,15 @@
   padding-bottom: 14px;
 }
 
-.cabecalhoLista button {
-  border: none;
-  color: #fff;
-  border-radius: 999px;
-  padding: 7px 16px;
-  font: 600 11px "Inter", sans-serif;
-  cursor: pointer;
-  background: linear-gradient(120deg, #6F0C1E 0%, #8E1027 45%, #B3213B 100%);
-  background-size: 220% 100%;
-  background-position: 0% 50%;
-  box-shadow: 0 2px 6px rgba(142, 16, 39, 0.25);
-  transition: background-position 0.5s ease, box-shadow 0.3s ease, transform 0.2s ease;
-}
-
-.cabecalhoLista button:hover {
-  background-position: 100% 50%;
-  box-shadow: 0 4px 12px rgba(142, 16, 39, 0.35);
-  transform: translateY(-1px);
-}
-
 /* MOVIMENTAÇÕES */
 .listaMovimentacoes {
   width: 100%;
+  flex: 1;
 }
 
 .movimentacao {
   min-height: 50px;
-  padding: 10px 20px;
+  padding: 13px 22px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -596,11 +578,39 @@
   white-space: nowrap;
   font: 700 14px "Inter", sans-serif;
   font-variant-numeric: tabular-nums;
-  margin-right: 26px;
+  margin-right: 14px;
 }
 
 .valorEntrada { color: #1F7A3A; }
 .valorSaida   { color: #7A1626; }
+
+.rodapeVerMaisMovimentacoes {
+  min-height: 50px;
+  padding: 0 20px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--cor-divisor);
+  background: #fdfaf9;
+}
+
+.botaoVerMaisDiscreto {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--cor-texto-secundario);
+  font: 500 12.5px "Inter", sans-serif;
+  padding: 5px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.botaoVerMaisDiscreto:hover {
+  color: var(--cor-primaria);
+  background: var(--cor-rosa-suave);
+  border-color: #f0c4cc;
+}
 
 /* RESUMO INFERIOR */
 .resumoInferior {
@@ -666,7 +676,6 @@
   align-items: center;
 }
 
-/* DONUT */
 .areaPizza {
   display: flex;
   flex-direction: column;
@@ -734,7 +743,6 @@
 .pontoFixo     { background: #8E1027; }
 .pontoVariavel { background: #F4B6C2; }
 
-/* TABELAS DE DESPESAS */
 .tabelaDespesa {
   min-width: 0;
 }
@@ -792,33 +800,6 @@
   color: #5A2530;
 }
 
-/* ICONES */
-.iconeMovimentacao svg,
-.iconeDespesa svg {
-  width: 13px;
-  height: 13px;
-  stroke-width: 2.6;
-}
-
-.botaoSaida svg,
-.botaoEntrada svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2.4;
-}
-
-.cabecalhoLista button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.cabecalhoLista button svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2.4;
-}
-
 /* ANIMAÇÕES */
 @keyframes entradaCarga {
   from { opacity: 0; translate: 0 24px; }
@@ -860,9 +841,9 @@
 
 .cardDespesas { --atraso: .5s; }
 
-.grupoBarras                                              { --d: 0s; }
-.grupoBarras + .grupoBarras                               { --d: .10s; }
-.grupoBarras + .grupoBarras + .grupoBarras                { --d: .20s; }
+.grupoBarras { --d: 0s; }
+.grupoBarras + .grupoBarras { --d: .10s; }
+.grupoBarras + .grupoBarras + .grupoBarras { --d: .20s; }
 .grupoBarras + .grupoBarras + .grupoBarras + .grupoBarras { --d: .30s; }
 .grupoBarras + .grupoBarras + .grupoBarras + .grupoBarras + .grupoBarras { --d: .40s; }
 .grupoBarras + .grupoBarras + .grupoBarras + .grupoBarras + .grupoBarras + .grupoBarras { --d: .50s; }
@@ -886,7 +867,6 @@
   .movimentacao:nth-child(3) { animation-delay: .82s; }
   .movimentacao:nth-child(4) { animation-delay: .88s; }
   .movimentacao:nth-child(5) { animation-delay: .94s; }
-  .movimentacao:nth-child(6) { animation-delay: 1.00s; }
 
   .barra {
     animation: crescerY 0.9s var(--suave) calc(.75s + var(--d, 0s)) backwards;
@@ -937,9 +917,7 @@
   }
 }
 
-/* =====================================================
-   RESPONSIVIDADE
-===================================================== */
+/* RESPONSIVIDADE */
 @media (min-width: 1201px) {
   .tudoFluxoCaixa {
     width: 97%;
@@ -1018,9 +996,7 @@
   }
 }
 
-/* =====================================================
-   ESTILOS DO POP-UP (MODAL)
-===================================================== */
+/* ESTILOS DO POP-UP (MODAL) */
 .modalOverlay {
   position: fixed;
   top: 0;
@@ -1151,10 +1127,6 @@
     width: 100%;
   }
 }
-
-
-
-
 
 .cabecalhoTabelaDespesa {
   display: flex;
@@ -1387,13 +1359,7 @@
   border-color: #8E1027;
 }
 
-
-
-
-
-/*tooltip - a animaçao qnd passa o cursor nos graficos */
-
-/*tooltip - a animaçao qnd passa o cursor nos graficos */
+/* TOOLTIP */
 .tooltipGrafico {
   position: fixed;
   z-index: 950;

@@ -56,7 +56,7 @@
   margin-top: 0;
   width: 100%;
   max-width: 1700px;
-  margin-left: auto;
+  margin-left: -32px;
   margin-right: auto;
   box-sizing: border-box;
 }

@@ -1,91 +1,168 @@
-.sidebar{
-    position: fixed; /*fica fixo na tela pra nao rolar junto com o conteúdo da página*/
-    top: 0;
-    left: 0;
-    height: 100vh;
-    width: 66px; /*largura fechada, só ícones*/
-    background-color: #350e02;
-    font-family:'poppins', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden; /*esconde o texto enquanto o menu tá fechado*/
-    box-sizing: border-box;
-    padding: 9px 0;
-    transition: width 0.25s ease; /*deixa a abertura/fechamento suave*/
-    z-index: 999; /*fica por cima do conteúdo qnd abrir, coloquei 999 pq 999 camadas é o suficiente pra ficar por cima*/
+.divSidebar {
+  width: 68px;
+  min-width: 68px;
+  max-width: 68px;
+  flex: 0 0 68px;
 }
 
-.sidebar:hover{
-    width: 210px; /*largura de qnd ta aberto com ícone + texto*/
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 68px;
+  background-color: #fffaf8;
+  border-right: 1px solid #e6d6d0;
+  font-family: "Poppins", "Inter", sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 0 8px 14px;
+  transition: width 0.18s ease, box-shadow 0.18s ease;
+  z-index: 999;
 }
 
-.topoSidebar{
-    flex-direction: column; /*"Minha conta" tem ícone em cima e texto embaixo, diferente dos outros itens*/
-    justify-content: center;
-    gap: 5px;
-    padding: 8px 0 15px 0 !important;
-    text-align: center;
+.sidebar:hover {
+  width: 224px;
+  box-shadow: 6px 0 24px rgba(112, 29, 3, 0.1);
 }
 
-.divisor{
-    border: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.2);
-    margin: 0 0 15px 0;
+.topoSidebar {
+  min-height: 76px;
+  height: 76px;
+  padding: 0 8px !important;
+  margin-bottom: 6px;
+  border-radius: 0;
+  border-bottom: 1px solid #e6d6d0;
+  background-color: #fffaf8;
+  box-sizing: border-box;
 }
 
-.listaMenu{
-    flex: 1; /*ocupa o espaço do meio, empurrando o rodapé pra baixo*/
-    display: flex;
-    flex-direction: column;
+.topoSidebar:hover {
+  background-color: #fffaf8;
+  color: inherit;
 }
 
-.itemMenu{
-    display: flex;
-    align-items: center;
-    gap: 0px;
-    padding: 12px 22px;
-    color: white;
-    white-space: nowrap; /*o texto nao quebra linha enquanto o menu tá fechado*/
-    cursor: pointer;
-    box-sizing: border-box;
-    transition: background-color 0.2s;
-    font-size: 14px;
-    text-decoration: none; /*para os textinhos do side bar pararem de ser sublinhados*/
+.marcaBadge {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #461c10;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-#idMinhaConta{
-    margin-left: 0%; /*fiz essa gambiarra pq o texto "Minha conta" estava com o mesmo margin-left de 10% dos outros textos do menu*/
+.marcaBadge svg {
+  width: 20px;
+  height: 20px;
 }
 
-.itemMenu:hover{
-    background-color: rgba(255, 255, 255, 0.1);
+.marcaTitulo {
+  font-weight: 600;
+  color: #461c10;
+  font-size: 14px;
 }
 
-.itemAtivo{
-    background-color: #743e35; /*tom mais claro pra indicar a página em que o user está*/
+.secaoRotulo {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #8c6a60;
+  padding: 8px 14px 6px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s ease;
 }
 
-.iconeItem{
-    flex-shrink: 0; /*o ícone nunca muda de tamanho, só o texto que aparece/desaparece*/
+.sidebar:hover .secaoRotulo {
+  opacity: 1;
 }
 
-.textoItem{
-    opacity: 0;
-    transition: opacity 0.2s;
-    margin-left: 10%;
+.listaMenu {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
 }
 
-.sidebar:hover .textoItem{
-    opacity: 1;
+.listaMenu::-webkit-scrollbar {
+  display: none;
 }
 
-.rodapeSidebar{
-    display: flex;
-    flex-direction: column;
+.itemMenu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 13px;
+  color: #4f3831;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  border-radius: 10px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
 }
 
-.iconeItem svg{
-    width: 24px;
-    height: 26px;
-    flex-shrink: 0;
+.itemMenu:hover {
+  background-color: #f5ebe7;
+  color: #461c10;
+}
+
+.itemAtivo {
+  background-color: #461c10;
+  color: #ffffff;
+}
+
+.itemAtivo:hover {
+  background-color: #461c10;
+  color: #ffffff;
+}
+
+.iconeItem {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.iconeItem svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.textoItem {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  margin-left: 2px;
+}
+
+.sidebar:hover .textoItem {
+  opacity: 1;
+}
+
+#idMinhaConta {
+  margin-left: 2px;
+}
+
+.rodapeSidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 4px;
+}
+
+.itemSair:hover {
+  background-color: #802a120f;
+  color: #461c10;
 }
