@@ -8,7 +8,7 @@ import {
   salvarMetas as salvarMetasAPI,
 } from "../../services/dashboardService";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+import { API_URL } from "../../services/api.js";
 const API_ESTOQUE = `${API_URL}/estoque`;
 const API_ALERTAS = `${API_URL}/alertas`;
 
@@ -195,7 +195,7 @@ function obterIntervalo(periodo, inicioPersonalizado = "", fimPersonalizado = ""
 
     const dias = Math.max(
       1,
-      Math.ceil((fim - inicio) / 86400000) + 1
+      Math.round((obterDataLocal(fimPersonalizado) - obterDataLocal(inicioPersonalizado)) / 86400000) + 1
     );
 
     const fimAnterior = new Date(inicio);
@@ -386,12 +386,8 @@ function calcularResumoFinanceiro(atual, anterior) {
     },
     {
       titulo: "Inadimplência",
-      valor: `${inadimplencia.toFixed(1).replace(".", ",")}%`,
-      variacao: calcularVariacao(
-        inadimplencia,
-        inadimplenciaAnterior,
-        true
-      ),
+      valor: "—",
+      variacao: { texto: "—", status: "neutro" },
       icone: "%",
     },
   ];
@@ -458,6 +454,7 @@ function calcularReceitaPorCategoria(historicoProducao, historicoComercial) {
     tortas: 0,
     docesFinos: 0,
     cupcakes: 0,
+    outras: 0,
   };
 
   let encontrouFaturamentoComercial = false;
@@ -469,10 +466,11 @@ function calcularReceitaPorCategoria(historicoProducao, historicoComercial) {
 
       const nomeProd = String(item.produto || "").toLowerCase();
       const cat =
-        categorias.find((c) => c.termos.some((t) => nomeProd.includes(t))) ||
-        categorias[2];
+        item.categoria
+          ? categorias.find((c) => c.nome.toLowerCase().replace(/ /g, "_") === String(item.categoria).toLowerCase())
+          : categorias.find((c) => c.termos.some((t) => nomeProd.includes(t)));
 
-      totais[cat.chave] += fat;
+      totais[cat?.chave || "outras"] += fat;
       encontrouFaturamentoComercial = true;
     });
   });
@@ -485,6 +483,7 @@ function calcularReceitaPorCategoria(historicoProducao, historicoComercial) {
     });
   }
 
+  if (totais.outras > 0) categorias.push({ chave: "outras", nome: "Outras categorias", cor: "#A39896" });
   const totalGeral = Object.values(totais).reduce((acc, v) => acc + v, 0);
   const maiorValor = Math.max(1, ...Object.values(totais));
 
@@ -584,12 +583,13 @@ function calcularIndicadores(financeiro, comercial, producao) {
 
   const margem = receita > 0 ? (lucro / receita) * 100 : 0;
   const percentualPerdas = receita > 0 ? (perdas / receita) * 100 : 0;
-  const ticketMedio = pedidos > 0 ? receita / pedidos : 0;
+  const faturamentoPedidos = (comercial || []).reduce((total, dia) => total + (dia.vendasClientes || []).reduce((soma, item) => soma + (Number(item.faturamento) || 0), 0), 0);
+  const ticketMedio = pedidos > 0 ? faturamentoPedidos / pedidos : 0;
 
   return [
     { titulo: "Margem média", valor: `${margem.toFixed(1).replace(".", ",")}%` },
     { titulo: "Ticket médio B2B", valor: formatarMoeda(ticketMedio) },
-    { titulo: "Perdas de produção", valor: `${percentualPerdas.toFixed(1).replace(".", ",")}%` },
+    { titulo: "Perdas de produção", valor: "—" },
     { titulo: "Prazo médio entrega", valor: "2,4 dias" },
     { titulo: "Produção do período", valor: `${producao.quantidade.toLocaleString("pt-BR")} un.` },
   ];
@@ -755,8 +755,7 @@ function ModalDetalhesCard({ cardKey, onFechar, dados }) {
                 ))}
               </div>
               <div className="sugestaoDashboard">
-                <b>Sugestão:</b> Comprar 40kg de chocolate ao leite e 15kg de manteiga
-                nos próximos 3 dias.
+                <b>Sugestão:</b> {dados.sugestaoEstoque}
               </div>
             </>
           )}
@@ -848,8 +847,7 @@ function ModalDetalhesCard({ cardKey, onFechar, dados }) {
                 ))}
               </div>
               <div className="recomendacaoDashboard">
-                <b>Recomendação:</b> Avalie substituir Embalagens Rápido — nota 2,5 e
-                8 dias de atraso médio nos últimos 3 meses.
+                <b>Recomendação:</b> {dados.recomendacaoFornecedor}
               </div>
             </>
           )}
@@ -1350,7 +1348,7 @@ function Dashboard() {
   const [metas, setMetas] = useState(metasPadrao);
   const [dadosDashboard, setDadosDashboard] = useState(null);
   const [insumosEstoque, setInsumosEstoque] = useState([]);
-  const [alertasAPI, setAlertasAPI] = useState([]);
+  const [alertasAPI, setAlertasAPI] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erroDashboard, setErroDashboard] = useState("");
   const [periodoSelecionado, setPeriodoSelecionado] = useState("30d");
@@ -1398,10 +1396,10 @@ function Dashboard() {
   useEffect(() => {
     let ativo = true;
 
-    async function carregarDashboard() {
+    async function carregarDashboard(inicial = true) {
       try {
-        setCarregando(true);
-        setErroDashboard("");
+        if (inicial) setCarregando(true);
+        if (inicial) setErroDashboard("");
 
         const [dados] = await Promise.all([
           buscarDashboard(),
@@ -1412,8 +1410,9 @@ function Dashboard() {
         if (!ativo) return;
 
         setDadosDashboard(dados);
+        setErroDashboard("");
 
-        setMetas((dados.metas || []).map((meta) => ({
+        if (inicial) setMetas((dados.metas || []).map((meta) => ({
           id: meta.id,
           titulo: meta.nome,
           tipo: meta.tipo === "moeda" ? "moeda" : "numero",
@@ -1421,20 +1420,17 @@ function Dashboard() {
           meta: Number(meta.objetivo),
         })));
       } catch (error) {
-        if (ativo) {
+        if (ativo && inicial) {
           setErroDashboard(error.message || "Não foi possível carregar o Dashboard.");
         }
       } finally {
-        if (ativo) setCarregando(false);
+        if (ativo && inicial) setCarregando(false);
       }
     }
 
     carregarDashboard();
 
-    const aoFocarJanela = () => {
-      buscarInsumosEstoque();
-      buscarAlertasAPI();
-    };
+    const aoFocarJanela = () => carregarDashboard(false);
     window.addEventListener("focus", aoFocarJanela);
 
     return () => {
@@ -1695,16 +1691,9 @@ function Dashboard() {
     dadosDashboard?.clientes || []
   );
 
-  const produtos = produtosCalculados.length
-    ? produtosCalculados
-    : (dadosDashboard?.produtos || []).map((produto) => ({
-        ...produto,
-        percentual: Math.round((produto.quantidade / 4200) * 100),
-      }));
-
-  const clientes = clientesCalculados.length
-    ? clientesCalculados
-    : dadosDashboard?.clientes || [];
+  // O ranking respeita o período escolhido. Estoque não é quantidade vendida.
+  const produtos = produtosCalculados;
+  const clientes = clientesCalculados;
 
   const resumo = (dadosDashboard?.resumo || []).map((item) => ({
     titulo: item.titulo,
@@ -1719,10 +1708,17 @@ function Dashboard() {
 
   const entregas = dadosDashboard?.entregas || [];
   const listaBaseAlertas =
-    alertasAPI.length > 0 ? alertasAPI : dadosDashboard?.alertas || [];
+    alertasAPI ?? (dadosDashboard?.alertas || []);
   const alertasCriticos = listaBaseAlertas.filter((item) => item.nivel === "alta");
   const alertas = alertasCriticos.length > 0 ? alertasCriticos : listaBaseAlertas;
   const fornecedores = dadosDashboard?.fornecedores || [];
+  const reposicao = dadosDashboard?.reposicao || [];
+  const sugestaoEstoque = reposicao.length
+    ? `Revisar estoque: ${reposicao.slice(0, 3).map(i => i.quantidade > 0 ? `${i.nome} (faltam ${i.quantidade} ${i.unidade} para o mínimo)` : `${i.nome} (no mínimo)`).join("; ")}.`
+    : "Nenhum insumo abaixo ou no mínimo cadastrado.";
+  const recomendacaoFornecedor = fornecedores.length
+    ? `Verificar a entrega de ${fornecedores[0].nome}: atraso registrado de ${fornecedores[0].atraso}.`
+    : "Nenhum fornecedor com atraso registrado.";
 
   const indicadores = calcularIndicadores(
     financeiroPeriodo,
@@ -1778,6 +1774,8 @@ function Dashboard() {
     entregas,
     alertas: listaBaseAlertas,
     fornecedores,
+    sugestaoEstoque,
+    recomendacaoFornecedor,
   };
 
   if (carregando) {
@@ -2262,8 +2260,7 @@ function Dashboard() {
                 </div>
 
                 <div className="sugestaoDashboard">
-                  <b>Sugestão:</b> Comprar 40kg de chocolate ao leite e 15kg de manteiga
-                  nos próximos 3 dias.
+                  <b>Sugestão:</b> {sugestaoEstoque}
                 </div>
               </div>
 
@@ -2449,8 +2446,7 @@ function Dashboard() {
                 </div>
 
                 <div className="recomendacaoDashboard">
-                  <b>Recomendação:</b> Avalie substituir Embalagens Rápido — nota 2,5
-                  e 8 dias de atraso médio nos últimos 3 meses.
+                  <b>Recomendação:</b> {recomendacaoFornecedor}
                 </div>
               </div>
             </div>
