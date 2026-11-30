@@ -1,7 +1,7 @@
 // Cria ou atualiza o evento de entrega de um pedido.
 async function sincronizarEntrega(tx, pedido) {
     const id = pedido.id_pedido;
-    const prazo = pedido.data_entrega_pedido || pedido.prazo_pedido;
+    const prazo = pedido.prazo_pedido || pedido.data_entrega_pedido;
 
     // Pedidos cancelados ou sem prazo não aparecem no calendário.
     if (!prazo || pedido.status_pedido === 'cancelado') {
