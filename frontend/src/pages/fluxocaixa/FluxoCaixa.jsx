@@ -8,7 +8,7 @@ import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 
-const API_CAIXA = "http://localhost:3000/caixa";
+const API_CAIXA = `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/caixa`;
 const STORAGE_KEY = "sublime_fluxo_caixa";
 const STORAGE_EDICOES_CAIXA = "sublime_edicoes_caixa";
 const STORAGE_DESPESAS_FIXAS_VARIAVEIS = "sublime_despesas_fixas_variaveis";
@@ -194,7 +194,7 @@ async function listarTransacoes() {
   const edicoes = lerEdicoesCaixa();
 
   const aplicarEdicao = (item) => {
-    if (!item?.id) return item;
+    if (!item?.id || item.automatico || item.pedidoId != null) return item;
     const override = edicoes[String(item.id)];
     return override ? { ...item, ...override } : item;
   };
@@ -641,6 +641,14 @@ function FluxoCaixa() {
 
   useEffect(() => {
     carregarTransacoes();
+    // Atualiza os gráficos também se um pedido for entregue em outra aba.
+    const atualizar = () => carregarTransacoes();
+    window.addEventListener("focus", atualizar);
+    const intervalo = window.setInterval(atualizar, 15000);
+    return () => {
+      window.removeEventListener("focus", atualizar);
+      window.clearInterval(intervalo);
+    };
   }, []);
 
   useEffect(() => {
@@ -730,7 +738,7 @@ function FluxoCaixa() {
   };
 
   const handleSalvarEdicaoEntrada = async () => {
-    if (!entradaSelecionada) return;
+    if (!entradaSelecionada || entradaSelecionada.automatico) return;
     const valorNumerico = parseValorMoeda(entradaSelecionada.valor);
     const dataIso = formatarDataParaIso(entradaSelecionada.data);
 
@@ -763,7 +771,7 @@ function FluxoCaixa() {
   };
 
   const handleSalvarEdicaoSaida = async () => {
-    if (!saidaSelecionada) return;
+    if (!saidaSelecionada || saidaSelecionada.automatico) return;
     const valorNumerico = parseValorMoeda(saidaSelecionada.valor);
     const dataIso = formatarDataParaIso(saidaSelecionada.data);
     const categoriaEnum =
@@ -856,6 +864,7 @@ function FluxoCaixa() {
     setEntradaSelecionada({
       id: item.id || null,
       baseKey: item.baseKey || null,
+      automatico: Boolean(item.automatico || item.pedidoId != null),
       titulo: item.descricao || item.titulo,
       data: formatarDataParaIso(item.dataCompleta || item.data || new Date().toISOString().slice(0, 10)),
       categoria: item.categoria || item.categoriaVisual || "Venda de produto",
@@ -866,8 +875,8 @@ function FluxoCaixa() {
       itens:
         item.itens ||
         item.detalhes ||
-        "15 Torta de Limão 22cm, 30 Cupcake Red Velvet, 28 Brownie Avelã, 40 Cupcake Morango",
-      observacoes: item.observacoes || "",
+        "",
+      observacoes: item.observacoes || item.observation || "",
     });
     setNomeArquivoDetalhes("");
     setEditandoDetalhes(false);
@@ -878,6 +887,7 @@ function FluxoCaixa() {
     setSaidaSelecionada({
       id: item.id || null,
       baseKey: item.baseKey || null,
+      automatico: Boolean(item.automatico || item.pedidoId != null),
       titulo: item.descricao || item.titulo,
       data: formatarDataParaIso(item.dataCompleta || item.data || new Date().toISOString().slice(0, 10)),
       categoria: item.categoria || item.categoriaVisual || "Insumos",
@@ -889,10 +899,10 @@ function FluxoCaixa() {
         item.itens ||
         item.descricao ||
         item.detalhes ||
-        "Compra de matéria-prima para produção",
+        "",
       tipoDespesa:
         item.tipoDespesa || (item.category === "FIXED" ? "Fixa" : "Variável"),
-      observacoes: item.observacoes || "",
+      observacoes: item.observacoes || item.observation || "",
     });
     setNomeArquivoDetalhesSaida("");
     setEditandoDetalhesSaida(false);
@@ -909,67 +919,6 @@ function FluxoCaixa() {
     setAbertosGrupos((prev) => ({ ...prev, [titulo]: !prev[titulo] }));
   };
 
-  const movimentosBase = [
-    {
-      baseKey: "base-0",
-      tipo: "entrada",
-      descricao: "Venda – Padaria São José",
-      valor: "R$ 2.760,00",
-      valorNumerico: 2760,
-      dataCompleta: "03/05/2026",
-      categoria: "Venda de produto",
-      itens: "20 Bolo de Cenoura c/ Chocolate, 35 Brigadeiro Gourmet, 15 Torta de Limão",
-      observacoes: "Pagamento via PIX na entrega.",
-    },
-    {
-      baseKey: "base-1",
-      tipo: "saida",
-      descricao: "Compra – Chocolate Callebaut 10kg",
-      valor: "R$ 1.240,00",
-      valorNumerico: 1240,
-      dataCompleta: "03/05/2026",
-      categoria: "Compra de insumo",
-      itens: "Chocolate ao leite Callebaut 10kg (Lote LT-0421)",
-      tipoDespesa: "Variável",
-      observacoes: "Fornecedor oficial.",
-    },
-    {
-      baseKey: "base-2",
-      tipo: "saida",
-      descricao: "Compra – Farinha de trigo 25kg",
-      valor: "R$ 615,00",
-      valorNumerico: 615,
-      dataCompleta: "02/05/2026",
-      categoria: "Compra de insumo",
-      itens: "Saco de Farinha de trigo especial 25kg",
-      tipoDespesa: "Variável",
-      observacoes: "",
-    },
-    {
-      baseKey: "base-3",
-      tipo: "entrada",
-      descricao: "Venda – Vila Bela Bolos",
-      valor: "R$ 1.840,00",
-      valorNumerico: 1840,
-      dataCompleta: "02/05/2026",
-      categoria: "Encomenda",
-      itens: "12 Bolo Red Velvet, 25 Brownie Tradicional",
-      observacoes: "",
-    },
-    {
-      baseKey: "base-4",
-      tipo: "saida",
-      descricao: "Compra – Chocolate Callebaut 5kg",
-      valor: "R$ 625,00",
-      valorNumerico: 625,
-      dataCompleta: "01/05/2026",
-      categoria: "Compra de insumo",
-      itens: "Chocolate meio amargo Callebaut 5kg",
-      tipoDespesa: "Variável",
-      observacoes: "",
-    },
-  ];
-
   const movimentosFormatadosApi = transacoesApi.map((t) => {
     const ehEntrada = t.type === "INCOME" || t.tipo === "entrada";
     const valorNum = Number(t.amount ?? t.valor ?? 0);
@@ -983,28 +932,25 @@ function FluxoCaixa() {
       valor: valorNum.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
       dataCompleta: t.date || new Date().toISOString().slice(0, 10),
       categoria: t.categoriaVisual || (ehEntrada ? "Venda de produto" : "Insumos"),
+      observacoes: t.observacoes || t.observation || "",
       itens: t.detalhes || t.description || t.descricao || "",
       tipoDespesa: t.category === "FIXED" ? "Fixa" : "Variável",
     };
   });
 
-  const movimentosBaseFormatados = movimentosBase
-    .filter((m) => !itensBaseRemovidos.includes(m.baseKey))
-    .map((m) => ({
-      ...m,
-      reactKey: m.baseKey,
-    }));
-
-  const movimentos = [...movimentosFormatadosApi, ...movimentosBaseFormatados];
+  // As movimentações do caixa não incluem mais os exemplos fixos do código.
+  const movimentos = [...movimentosFormatadosApi].sort((a, b) =>
+    String(b.dataCompleta || "").localeCompare(String(a.dataCompleta || ""))
+  );
   const movimentosResumo = movimentos.slice(0, 5);
 
   const hoje = new Date();
   const mesSistema = hoje.getMonth() + 1;
   const anoSistema = hoje.getFullYear();
-  const hojeIso = hoje.toISOString().slice(0, 10);
+  const hojeIso = `${anoSistema}-${pad2(mesSistema)}-${pad2(hoje.getDate())}`;
   const ontemDate = new Date(hoje);
   ontemDate.setDate(hoje.getDate() - 1);
-  const ontemIso = ontemDate.toISOString().slice(0, 10);
+  const ontemIso = `${ontemDate.getFullYear()}-${pad2(ontemDate.getMonth() + 1)}-${pad2(ontemDate.getDate())}`;
 
   const transacoesConsolidadas = movimentos.map((m) => ({
     ...m,
@@ -1065,8 +1011,13 @@ function FluxoCaixa() {
         }))
       : despesasVariaveis;
 
+  // As despesas variáveis automáticas entram na pizza e no ranking,
+  // mas não são copiadas para a lista manual do navegador.
+  const perdasPedidos = transacoesParaCalculo
+    .filter(t => t.type === "EXPENSE" && (t.automatico || t.pedidoId != null))
+    .map(t => ({ id: t.id, nome: t.description || t.descricao, valor: Number(t.amount) || 0 }));
   const totalFixas = listaFixasAtiva.reduce((acc, item) => acc + (Number(item.valor) || 0), 0);
-  const totalVariaveis = listaVariaveisAtiva.reduce((acc, item) => acc + (Number(item.valor) || 0), 0);
+  const totalVariaveis = [...listaVariaveisAtiva, ...perdasPedidos].reduce((acc, item) => acc + (Number(item.valor) || 0), 0);
   const totalDespesasFixasVariaveis = totalFixas + totalVariaveis;
 
   const percFixasNumero =
@@ -1084,7 +1035,7 @@ function FluxoCaixa() {
       valorNumero: Number(item.valor) || 0,
       valor: formatarMoeda(item.valor),
     })),
-    ...listaVariaveisAtiva.map((item) => ({
+    ...[...listaVariaveisAtiva, ...perdasPedidos].map((item) => ({
       nome: item.nome,
       detalhe: "Despesa variável",
       valorNumero: Number(item.valor) || 0,
@@ -1111,6 +1062,7 @@ function FluxoCaixa() {
   const mapearItemModal = (item) => ({
     id: item.id,
     baseKey: item.baseKey || null,
+    automatico: Boolean(item.automatico || item.pedidoId != null),
     tipo: item.tipo,
     titulo: item.descricao,
     data: formatarDataParaBr(item.dataCompleta).slice(0, 5) || "Hoje",
@@ -1155,6 +1107,24 @@ function FluxoCaixa() {
       itens: itensOutrasDatas,
     },
   ];
+
+  // Os três cards inferiores também acompanham o saldo real dos períodos.
+  const isoLocal = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const saldoPeriodo = (inicio, fim) => calcularFluxoCaixa(
+    transacoesConsolidadas.filter(t => t.date >= isoLocal(inicio) && t.date < isoLocal(fim))
+  ).saldoFinal;
+  const inicioHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const deslocar = (d, dias) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + dias);
+  const inicioSemana = deslocar(inicioHoje, -((inicioHoje.getDay() + 6) % 7));
+  const inicioMes = new Date(anoReferencia, mesReferencia - 1, 1);
+  const lucroMes = resumo.saldoFinal;
+  const lucroMesAnterior = saldoPeriodo(new Date(anoReferencia, mesReferencia - 2, 1), inicioMes);
+  const lucroSemana = saldoPeriodo(inicioSemana, deslocar(inicioSemana, 7));
+  const lucroSemanaAnterior = saldoPeriodo(deslocar(inicioSemana, -7), inicioSemana);
+  const lucroDia = saldoPeriodo(inicioHoje, deslocar(inicioHoje, 1));
+  const lucroOntem = saldoPeriodo(deslocar(inicioHoje, -1), inicioHoje);
+  const compararLucro = (atual, anterior) => anterior === 0 ? "Sem base de comparação" :
+    `${atual >= anterior ? "+" : ""}${((atual - anterior) / Math.abs(anterior) * 100).toFixed(1).replace(".", ",")}%`;
 
   const voltar = () => {
     window.history.back();
@@ -1510,18 +1480,18 @@ function FluxoCaixa() {
           <section className="resumoInferior">
             <div className="miniCard">
               <span>Lucro do mês</span>
-              <strong>R$ 32.210,00</strong>
-              <small>+12,4% em relação ao mês anterior</small>
+              <strong>{formatarMoeda(lucroMes)}</strong>
+              <small>{compararLucro(lucroMes, lucroMesAnterior)} em relação ao mês anterior</small>
             </div>
             <div className="miniCard">
               <span>Lucro da semana</span>
-              <strong>R$ 5.338,60</strong>
-              <small>+6,2% em relação à semana anterior</small>
+              <strong>{formatarMoeda(lucroSemana)}</strong>
+              <small>{compararLucro(lucroSemana, lucroSemanaAnterior)} em relação à semana anterior</small>
             </div>
             <div className="miniCard">
               <span>Lucro do dia</span>
-              <strong>R$ 982,00</strong>
-              <small>+4,3% em relação a ontem</small>
+              <strong>{formatarMoeda(lucroDia)}</strong>
+              <small>{compararLucro(lucroDia, lucroOntem)} em relação a ontem</small>
             </div>
           </section>
 
@@ -1799,6 +1769,13 @@ function FluxoCaixa() {
                   )
                 )}
 
+                {/* Prejuízos de pedidos aparecem aqui, somente para consulta. */}
+                {perdasPedidos.map(item => (
+                  <div className="linhaDespesa" key={`pedido-${item.id}`}>
+                    <span>{item.nome}</span>
+                    <div className="ladoDireitoLinhaDespesa"><strong>{formatarMoeda(item.valor)}</strong></div>
+                  </div>
+                ))}
                 <div className="totalDespesa">
                   <span>Total variáveis</span>
                   <strong>{formatarMoeda(totalVariaveis)}</strong>
@@ -1934,6 +1911,8 @@ function FluxoCaixa() {
                   <button
                     type="button"
                     className="botaoExcluir"
+                    disabled={entradaSelecionada.automatico}
+                    title={entradaSelecionada.automatico ? "Altere na página de Pedidos" : undefined}
                     onClick={() =>
                       setConfirmacaoExclusao({
                         tipo: "entrada",
@@ -1949,6 +1928,8 @@ function FluxoCaixa() {
                   <button
                     type="button"
                     className="botaoEditar"
+                    disabled={entradaSelecionada.automatico}
+                    title={entradaSelecionada.automatico ? "Altere na página de Pedidos" : undefined}
                     onClick={() => {
                       if (editandoDetalhes) {
                         handleSalvarEdicaoEntrada();
@@ -2112,6 +2093,8 @@ function FluxoCaixa() {
                   <button
                     type="button"
                     className="botaoExcluir"
+                    disabled={saidaSelecionada.automatico}
+                    title={saidaSelecionada.automatico ? "Altere na página de Pedidos" : undefined}
                     onClick={() =>
                       setConfirmacaoExclusao({
                         tipo: "saida",
@@ -2127,6 +2110,8 @@ function FluxoCaixa() {
                   <button
                     type="button"
                     className="botaoEditar"
+                    disabled={saidaSelecionada.automatico}
+                    title={saidaSelecionada.automatico ? "Altere na página de Pedidos" : undefined}
                     onClick={() => {
                       if (editandoDetalhesSaida) {
                         handleSalvarEdicaoSaida();

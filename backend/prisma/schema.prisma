@@ -37,6 +37,8 @@ model entradas {
   valor_entrada       Decimal?  @db.Decimal(12, 2)
   obs_entrada         String?   @db.VarChar(255)
   comprovante_entrada String?   @db.VarChar(255)
+  id_pedido_origem    Int?      @unique(map: "uq_entrada_pedido")
+  pedido_origem       pedido?   @relation("PedidoEntradaCaixa", fields: [id_pedido_origem], references: [id_pedido], onDelete: Cascade, onUpdate: Cascade, map: "fk_entrada_pedido")
 }
 
 model evento {
@@ -158,9 +160,11 @@ model pedido {
   descricao_pedido        String?               @db.VarChar(500)
   cliente                 cliente?              @relation(fields: [cliente_pedido], references: [id_cliente], onDelete: Restrict, map: "fk_pedido_cliente")
   pedido_item             pedido_item[]
-  comprovante_pedido      Bytes?  @db.LongBlob
-  comprovante_tipo_pedido String? @db.VarChar(50)
-  evento_entrega evento?
+  comprovante_pedido      Bytes?                @db.LongBlob
+  comprovante_tipo_pedido String?               @db.VarChar(50)
+  evento_entrega          evento?
+  entrada_automatica      entradas?             @relation("PedidoEntradaCaixa")
+  saida_automatica        saidas?               @relation("PedidoSaidaCaixa")
 
   @@index([cliente_pedido], map: "fk_pedido_cliente")
 }
@@ -207,6 +211,8 @@ model saidas {
   tipo_saida        saidas_tipo_saida?
   obs_saida         String?            @db.VarChar(255)
   comprovante_saida String?            @db.VarChar(255)
+  id_pedido_origem  Int?               @unique(map: "uq_saida_pedido")
+  pedido_origem     pedido?            @relation("PedidoSaidaCaixa", fields: [id_pedido_origem], references: [id_pedido], onDelete: Cascade, onUpdate: Cascade, map: "fk_saida_pedido")
 }
 
 model usuario {

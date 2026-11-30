@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
 const { sincronizarEntrega } = require('../services/pedidoCalendarioService');
+const { sincronizarCaixaPedido } = require('../services/pedidoCaixaService');
 
 const statusBanco = {
     AGUARDANDO: 'aguardando', EM_PRODUCAO: 'em_produ__o',
@@ -194,6 +195,8 @@ class PedidoController {
                 await tx.pedido_item.createMany({ data: calculo.linhas.map(i => ({ ...i.data, id_pedido: criado.id_pedido })) });
                 const completo = await tx.pedido.findUnique({ where: { id_pedido: criado.id_pedido }, select: selecaoPedido });
                 await sincronizarEntrega(tx, completo);
+                // O caixa só recebe o resultado quando o pedido está entregue.
+                await sincronizarCaixaPedido(tx, completo);
                 return completo;
             }, { timeout: 30000 });
             return res.status(201).json(formatar(pedido));
@@ -236,6 +239,8 @@ class PedidoController {
                 // Alterar cliente, prazo ou status não recalcula os preços nem apaga o comprovante.
                 const atualizado = await tx.pedido.update({ where: { id_pedido: id }, data: alteracoes, select: selecaoPedido });
                 await sincronizarEntrega(tx, atualizado);
+                // O caixa só recebe o resultado quando o pedido está entregue.
+                await sincronizarCaixaPedido(tx, atualizado);
                 return atualizado;
             }, { timeout: 30000 });
             if (!pedido) return res.status(404).json({ error: 'Pedido não encontrado.' });
@@ -264,6 +269,8 @@ class PedidoController {
             const pedido = await prisma.$transaction(async tx => {
                 const atualizado = await tx.pedido.update({ where: { id_pedido: id }, data: { status_pedido: status }, select: selecaoPedido });
                 await sincronizarEntrega(tx, atualizado);
+                // O caixa só recebe o resultado quando o pedido está entregue.
+                await sincronizarCaixaPedido(tx, atualizado);
                 return atualizado;
             }, { timeout: 30000 });
             return res.json(formatar(pedido));
