@@ -1,3 +1,4 @@
+import { API_URL } from "../../services/api.js";
 import { useState, useEffect } from "react";
 import "./calendario.css";
 import "./registrarEvento.css";
@@ -9,7 +10,7 @@ import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Select from "../../componentes/Select/Select.jsx";
 
-const API = `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/calendario`;
+const API = `${API_URL}/calendario`;
 async function requisitar(caminho = "", metodo = "GET", dados) {
   const res = await fetch(API + caminho, { method: metodo, ...(dados ? {headers: {"Content-Type": "application/json"}, body: JSON.stringify(dados)} : {}) });
   const json = await res.json();

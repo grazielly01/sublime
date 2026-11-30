@@ -1,8 +1,9 @@
+import { API_URL } from "./api.js";
 
-const API_URL = "http://localhost:3000/dashboard";
+const API_DASHBOARD = `${API_URL}/dashboard`;
 
 export async function buscarDashboard() {
-  const resposta = await fetch(API_URL);
+  const resposta = await fetch(API_DASHBOARD);
 
   const resultado = await resposta.json();
 
@@ -14,7 +15,7 @@ export async function buscarDashboard() {
 }
 
 export async function salvarMetas(metas) {
-  const resposta = await fetch(`${API_URL}/metas`, {
+  const resposta = await fetch(`${API_DASHBOARD}/metas`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json"

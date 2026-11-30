@@ -1,3 +1,4 @@
+import { API_URL } from "../../services/api.js";
 import { useState, useEffect } from "react";
 import "./produtos.css";
 import "./registrarProduto.css";
@@ -27,7 +28,7 @@ function Produtos() {
     const [carregando, setCarregando] = useState(true);
     const [filtroCategoria, setFiltroCategoria] = useState("");
     const [salvando, setSalvando] = useState(false);
-    const API = "http://localhost:3000/produtos";
+    const API = `${API_URL}/produtos`;
 
     // Guardamos o arquivo original para enviar ao backend, não o endereço temporário.
     const [imagemNova, setImagemNova] = useState(null);

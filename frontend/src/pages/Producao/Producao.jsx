@@ -5,7 +5,7 @@ import "./excluirOrdem.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+import { API_URL } from "../../services/api.js";
 
 async function requisicao(caminho, metodo = "GET", dados) {
   const resposta = await fetch(`${API_URL}${caminho}`, {
