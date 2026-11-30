@@ -1,5 +1,5 @@
 const prisma = require('../config/database');
-const { sincronizarEntrega } = require('../services/entregaCalendarioService');
+const { sincronizarEntrega } = require('../services/pedidoCalendarioService');
 
 const statusBanco = {
     AGUARDANDO: 'aguardando', EM_PRODUCAO: 'em_produ__o',
