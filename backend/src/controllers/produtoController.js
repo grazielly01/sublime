@@ -13,9 +13,12 @@ const categorias = {
 const rotulos = Object.fromEntries(Object.entries(categorias).map(([rotulo, chave]) => [chave, rotulo]));
 const textos = { nome_produto: 100, descricao_produto: 65535, receita_produto: 65535, imagem_produto: 500 };
 const numeros = { qtde_produto: 9999999999, preco_unit_produto: 9999999999.99, custo_unit_produto: 9999999999.99, margem_lucro_produto: 999.99 };
-function formatar(p) {
+// O catálogo recebe só o endereço da foto, nunca os bytes dentro do JSON.
+function formatar(p, temImagem = Boolean(p.arquivo_imagem_produto)) {
+    const { arquivo_imagem_produto, ...campos } = p;
     return {
-        ...p,
+        ...campos,
+        imagem_produto: temImagem ? `/produtos/${p.id_produto}/imagem` : p.imagem_produto,
         categ_produto: rotulos[p.categ_produto] || p.categ_produto,
         data_validade_produto: p.data_validade_produto?.toISOString().slice(0,10) || null,
         ...Object.fromEntries(Object.keys(numeros).map(campo => [campo, p[campo] == null ? null : Number(p[campo])]))
@@ -58,6 +61,19 @@ function validar(body, criando) {
     if (!Object.keys(data).length) throw new Error('Informe ao menos um campo.');
     return data;
 }
+// Confere a assinatura do arquivo, além do tipo informado pelo navegador.
+function tipoImagem(bytes) {
+    const buffer = Buffer.from(bytes);
+    if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
+    if (buffer.length >= 3 && buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255) return 'image/jpeg';
+    return null;
+}
+function adicionarImagem(data, arquivo) {
+    if (!arquivo) return;
+    const tipo = tipoImagem(arquivo.buffer);
+    if (!tipo || tipo !== arquivo.mimetype) throw new Error('Envie uma imagem JPG, JPEG ou PNG válida.');
+    data.arquivo_imagem_produto = new Uint8Array(arquivo.buffer);
+}
 function idValido(req) { const id = Number(req.params.id); return Number.isInteger(id) && id > 0 ? id : null; }
 function falha(res, erro, mensagem) {
     console.error(mensagem, erro);
@@ -66,8 +82,11 @@ function falha(res, erro, mensagem) {
 class ProdutoController {
     async listar(req, res) {
         try {
-            const produtos = await prisma.produtos.findMany({ orderBy: { id_produto: 'desc' } });
-            return res.json({ data: produtos.map(formatar), total: produtos.length });
+            // Evita carregar todas as fotos de uma vez na listagem.
+            const produtos = await prisma.produtos.findMany({ orderBy: { id_produto: 'desc' }, omit: { arquivo_imagem_produto: true } });
+            const comImagem = await prisma.$queryRaw`SELECT id_produto FROM produtos WHERE arquivo_imagem_produto IS NOT NULL`;
+            const idsComImagem = new Set(comImagem.map(p => Number(p.id_produto)));
+            return res.json({ data: produtos.map(p => formatar(p, idsComImagem.has(p.id_produto))), total: produtos.length });
         } catch (erro) { return falha(res, erro, 'Erro ao listar produtos.'); }
     }
     async buscar(req, res) {
@@ -79,9 +98,24 @@ class ProdutoController {
             return res.json({ data: formatar(produto) });
         } catch (erro) { return falha(res, erro, 'Erro ao buscar produto.'); }
     }
+    // O navegador busca a imagem separadamente quando monta o card ou os detalhes.
+    async imagem(req, res) {
+        const id = idValido(req);
+        if (!id) return res.status(400).json({ error: 'ID inválido.' });
+        try {
+            const produto = await prisma.produtos.findUnique({ where: { id_produto: id }, select: { arquivo_imagem_produto: true } });
+            if (!produto?.arquivo_imagem_produto) return res.status(404).json({ error: 'Imagem não encontrada.' });
+            const tipo = tipoImagem(produto.arquivo_imagem_produto);
+            if (!tipo) return res.status(415).json({ error: 'Formato de imagem inválido.' });
+            res.set('Content-Type', tipo);
+            res.set('X-Content-Type-Options', 'nosniff');
+            res.set('Cache-Control', 'no-store');
+            return res.send(Buffer.from(produto.arquivo_imagem_produto));
+        } catch (erro) { return falha(res, erro, 'Erro ao buscar imagem.'); }
+    }
     async criar(req, res) {
         let data;
-        try { data = validar(req.body, true); } catch (erro) { return res.status(400).json({ error: erro.message }); }
+        try { data = validar(req.body, true); adicionarImagem(data, req.file); } catch (erro) { return res.status(400).json({ error: erro.message }); }
         try {
             const produto = await prisma.produtos.create({ data });
             return res.status(201).json({ data: formatar(produto) });
@@ -91,7 +125,7 @@ class ProdutoController {
         const id = idValido(req);
         if (!id) return res.status(400).json({ error: 'ID inválido.' });
         let data;
-        try { data = validar(req.body, false); } catch (erro) { return res.status(400).json({ error: erro.message }); }
+        try { data = validar(req.body, false); adicionarImagem(data, req.file); } catch (erro) { return res.status(400).json({ error: erro.message }); }
         try {
             const produto = await prisma.produtos.update({ where: { id_produto: id }, data });
             return res.json({ data: formatar(produto) });
