@@ -1,3 +1,4 @@
+import { API_URL } from "../../services/api.js";
 import "./fluxocaixa.css";
 import "./fluxocaixaMovimentacao.css";
 import "./fluxocaixadespesa.css";
@@ -8,7 +9,7 @@ import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 
-const API_CAIXA = `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/caixa`;
+const API_CAIXA = `${API_URL}/caixa`;
 const STORAGE_KEY = "sublime_fluxo_caixa";
 const STORAGE_EDICOES_CAIXA = "sublime_edicoes_caixa";
 const STORAGE_DESPESAS_FIXAS_VARIAVEIS = "sublime_despesas_fixas_variaveis";

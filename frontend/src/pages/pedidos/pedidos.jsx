@@ -8,6 +8,7 @@ import Button from "../../componentes/Button/Button.jsx";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Select from "../../componentes/Select/Select.jsx";
+import { API_URL } from "../../services/api.js";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
