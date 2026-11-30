@@ -14,7 +14,7 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 async function requisicao(caminho, metodo = "GET", dados) {
   const resposta = await fetch(`${API_URL}${caminho}`, {
     method: metodo,
-    ...(dados === undefined ? {} : {
+    ...(dados === undefined ? {} : dados instanceof FormData ? { body: dados } : {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(dados),
     }),
@@ -29,9 +29,82 @@ async function requisicao(caminho, metodo = "GET", dados) {
 
 const API_PEDIDOS = "/pedidos";
 
+// A data continua em ISO para o banco. Só o texto do card muda para o padrão brasileiro.
+function formatarPrazoBR(valor) {
+  const data = String(valor || "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(data) ? data.split("-").reverse().join("/") : "A definir";
+}
+
+function moedaPedido(valor) {
+  return valor == null ? "Não informado" : Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+const novaLinha = () => ({ idProduto: "", quantidade: "1" });
+const MAX_COMPROVANTE = 10 * 1024 * 1024;
+const TIPOS_COMPROVANTE = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+
+// Reutiliza a mesma seleção de produtos nos modais de cadastro e de edição.
+function ItensPedido({ itens, produtos, onChange, disabled = false, carregando = false, erro = "" }) {
+  const mudar = (index, valores) => onChange(itens.map((item, pos) => pos === index ? { ...item, ...valores } : item));
+  return (
+    <div className="itensPedidoFormulario">
+      <label className="rotuloItensPedido">Produtos do pedido</label>
+      {carregando && !disabled && <p className="infoPedido">Carregando produtos...</p>}
+      {erro && !disabled && <p className="infoPedido">{erro}</p>}
+      {itens.map((item, index) => {
+        // Se o produto foi excluído do catálogo ou é antigo, o nome salvo no pedido continua aparecendo.
+        const catalogado = produtos.some(p => String(p.id_produto) === String(item.idProduto));
+        const historico = item.idItem != null && (!catalogado || item.custoUnitario == null || item.precoUnitario == null);
+        const valorSelect = historico ? `historico-${item.idItem}` : String(item.idProduto ?? "");
+        return (
+          <div className="linhaItemPedido" key={index}>
+            <div className="campoRegistrar">
+              <label htmlFor={`produtoPedido-${index}`}>Produto</label>
+              {disabled ? (
+                <input value={item.nome || ""} disabled readOnly />
+              ) : (
+                <select id={`produtoPedido-${index}`} value={valorSelect} required
+                  onChange={e => mudar(index, { idProduto: e.target.value, idItem: null, nome: "", custoUnitario: null, precoUnitario: null })}>
+                  <option value="">Selecione um produto</option>
+                  {historico && <option value={valorSelect}>{item.nome} (registro anterior)</option>}
+                  {produtos.map(produto => (
+                    <option key={produto.id_produto} value={produto.id_produto}>{produto.nome_produto || `Produto #${produto.id_produto}`}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="campoRegistrar">
+              <label htmlFor={`quantidadePedido-${index}`}>Quantidade</label>
+              <input id={`quantidadePedido-${index}`} type="number" min="1" max="2147483647" step="1" required
+                value={item.quantidade} disabled={disabled} onChange={e => mudar(index, { quantidade: e.target.value })} />
+            </div>
+            {!disabled && <button type="button" className="botaoItemPedido" disabled={itens.length === 1}
+              onClick={() => onChange(itens.filter((_, pos) => pos !== index))}>Remover</button>}
+          </div>
+        );
+      })}
+      {!disabled && <button type="button" className="botaoItemPedido" disabled={itens.length >= 100}
+        onClick={() => onChange([...itens, novaLinha()])}>+ Adicionar produto</button>}
+    </div>
+  );
+}
+
+function itensParaEnvio(itens) {
+  return itens.map(item => ({
+    ...(item.idItem != null ? { idItem: item.idItem } : { idProduto: Number(item.idProduto) }),
+    quantidade: Number(item.quantidade)
+  }));
+}
+
 function Pedidos() {
   const [pedidos, setPedidos] = useState([]);
   const [filtroAtivo, setFiltroAtivo] = useState("TODOS");
+  const [produtos, setProdutos] = useState([]);
+  const [carregandoProdutos, setCarregandoProdutos] = useState(false);
+  const [erroProdutos, setErroProdutos] = useState("");
+  const [comprovante, setComprovante] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+  const [itensAlterados, setItensAlterados] = useState(false);
 
   // Estado do pop-up Registrar Novo Pedido
   const [modalNovoPedidoAberto, setModalNovoPedidoAberto] = useState(false);
@@ -39,7 +112,7 @@ function Pedidos() {
     cliente: "",
     status: "Aguardando",
     prazo: "",
-    quantidade: "",
+    itens: [novaLinha()],
     descricao: "",
   });
 
@@ -76,6 +149,43 @@ function Pedidos() {
   useEffect(() => {
     carregarPedidos(filtroAtivo);
   }, [filtroAtivo]);
+
+  // Busca o catálogo ao abrir um modal, para que novos produtos já apareçam no select.
+  const carregarProdutos = async () => {
+    setCarregandoProdutos(true);
+    setErroProdutos("");
+    try {
+      const resultado = await requisicao("/produtos");
+      const lista = Array.isArray(resultado) ? resultado : resultado.data;
+      if (!Array.isArray(lista)) throw new Error("Resposta de produtos inválida.");
+      setProdutos(lista);
+    } catch (error) {
+      setErroProdutos(error.message);
+      setProdutos([]);
+    } finally { setCarregandoProdutos(false); }
+  };
+
+  const abrirNovoPedido = () => {
+    setModalNovoPedidoAberto(true);
+    carregarProdutos();
+  };
+
+  const fecharNovoPedido = () => {
+    if (salvando) return;
+    setModalNovoPedidoAberto(false);
+    setComprovante(null);
+  };
+
+  const selecionarComprovante = (e) => {
+    const arquivo = e.target.files?.[0] || null;
+    if (arquivo && (!TIPOS_COMPROVANTE.includes(arquivo.type) || arquivo.size > MAX_COMPROVANTE || arquivo.size === 0)) {
+      alert("Selecione um PDF, JPG, JPEG, PNG ou WebP de até 10 MB.");
+      e.target.value = "";
+      setComprovante(null);
+      return;
+    }
+    setComprovante(arquivo);
+  };
 
   const mapearCodigoStatus = (statusTexto) => {
     const mapa = {
@@ -124,18 +234,26 @@ function Pedidos() {
       prazo: pedido.prazo || (pedido.entrega === "A definir" ? "" : pedido.entrega || ""),
       quantidade: String(pedido.itensCount || pedido.itens || "1"),
       descricao: pedido.descricao || "",
+      itens: (pedido.itens || []).map(item => ({ ...item, quantidade: String(item.quantidade) })),
+      temComprovante: pedido.temComprovante,
+      custoTotal: pedido.custoTotal, valorTotal: pedido.valorTotal, lucroTotal: pedido.lucroTotal,
     });
+    setItensAlterados(false);
+    carregarProdutos();
     setEditandoPedido(false);
     setModalDetalhesAberto(true);
   };
 
   const salvarEdicaoPedido = async () => {
-    if (!pedidoSelecionado) return;
+    if (!pedidoSelecionado || salvando) return;
+    setSalvando(true);
     try {
       await requisicao(`${API_PEDIDOS}/${encodeURIComponent(pedidoSelecionado.id)}`, "PUT", {
         cliente: pedidoSelecionado.cliente.trim(),
         status: mapearCodigoStatus(pedidoSelecionado.status),
-        itensCount: Number(pedidoSelecionado.quantidade),
+        ...(pedidoSelecionado.itens.length
+          ? (itensAlterados ? { itens: itensParaEnvio(pedidoSelecionado.itens) } : {})
+          : { itensCount: Number(pedidoSelecionado.quantidade) }),
         entrega: pedidoSelecionado.prazo || null,
         descricao: pedidoSelecionado.descricao,
       });
@@ -143,6 +261,7 @@ function Pedidos() {
       setModalDetalhesAberto(false);
       await carregarPedidos(filtroAtivo);
     } catch (error) { alert(error.message); }
+    finally { setSalvando(false); }
   };
 
   const solicitarExclusaoPedido = () => {
@@ -162,19 +281,30 @@ function Pedidos() {
 
   const handleRegistrarPedido = async (e) => {
     e.preventDefault();
+    if (salvando) return;
+    setSalvando(true);
     try {
-      await requisicao(API_PEDIDOS, "POST", {
+      const dados = {
         cliente: novoPedidoForm.cliente.trim(),
         status: mapearCodigoStatus(novoPedidoForm.status),
-        itensCount: Number(novoPedidoForm.quantidade),
+        itens: itensParaEnvio(novoPedidoForm.itens),
         entrega: novoPedidoForm.prazo || null,
         descricao: novoPedidoForm.descricao,
-        valorTotal: 0,
-      });
-      setNovoPedidoForm({ cliente: "", status: "Aguardando", prazo: "", quantidade: "", descricao: "" });
+      };
+      // Se houver arquivo, envia os dados e o comprovante juntos. O navegador define o Content-Type.
+      let corpo = dados;
+      if (comprovante) {
+        corpo = new FormData();
+        corpo.append("dados", JSON.stringify(dados));
+        corpo.append("comprovante", comprovante);
+      }
+      await requisicao(API_PEDIDOS, "POST", corpo);
+      setNovoPedidoForm({ cliente: "", status: "Aguardando", prazo: "", itens: [novaLinha()], descricao: "" });
+      setComprovante(null);
       setModalNovoPedidoAberto(false);
       await carregarPedidos(filtroAtivo);
     } catch (error) { alert(error.message); }
+    finally { setSalvando(false); }
   };
 
   return (
@@ -212,7 +342,7 @@ function Pedidos() {
 
             <div
               className="botaoNovoPedido"
-              onClick={() => setModalNovoPedidoAberto(true)}
+              onClick={abrirNovoPedido}
             >
               <Button id="buttonNovoPedido" texto="+ Novo pedido" />
             </div>
@@ -241,17 +371,21 @@ function Pedidos() {
 
                     <p className="infoPedido">
                       {pedido.itensCount ? `${pedido.itensCount} itens` : pedido.itens} ·{" "}
-                      {pedido.entrega}
+                      {formatarPrazoBR(pedido.entrega)}
                     </p>
 
+                    {/* Mostra os produtos e as quantidades gravadas neste pedido. */}
+                    {!!pedido.itens?.length && (
+                      <ul className="listaItensCardPedido">
+                        {pedido.itens.map(item => <li key={item.idItem}>{item.nome} — {item.quantidade} un.</li>)}
+                      </ul>
+                    )}
                     <div className="rodapeCardPedido">
-                      <p className="valorPedido">
-                        {typeof pedido.valorTotal === "number"
-                          ? `R$ ${pedido.valorTotal.toLocaleString("pt-BR", {
-                              minimumFractionDigits: 2,
-                            })}`
-                          : pedido.valorTotal || pedido.valor}
-                      </p>
+                      <div className="valoresCardPedido">
+                        <div><span>Custo do pedido</span><p className="valorPedido">{moedaPedido(pedido.custoTotal)}</p></div>
+                        <div><span>Valor da venda</span><p className="valorPedido">{moedaPedido(pedido.valorTotal)}</p></div>
+                        <div><span>Lucro do pedido</span><p className="valorPedido">{moedaPedido(pedido.lucroTotal)}</p></div>
+                      </div>
 
                       <div
                         className="botaoDetalhes"
@@ -273,7 +407,7 @@ function Pedidos() {
       ===================================================== */}
       {modalDetalhesAberto && pedidoSelecionado && (
         <div className="modalOverlay">
-          <div className="modalConteudo" style={{ maxWidth: "820px" }}>
+          <div className="modalConteudo modalItensPedido" style={{ maxWidth: "820px" }}>
             <div className="modalCabecalho">
               <h2>Detalhes do pedido</h2>
               <button
@@ -342,8 +476,10 @@ function Pedidos() {
                       </svg>
                       <Input
                         id="inputPrazo"
-                        type="datetime-local"
-                        value={pedidoSelecionado.prazo.length === 10 ? `${pedidoSelecionado.prazo}T00:00` : pedidoSelecionado.prazo}
+                        type={editandoPedido ? "datetime-local" : "text"}
+                        value={editandoPedido
+                          ? (pedidoSelecionado.prazo.length === 10 ? `${pedidoSelecionado.prazo}T00:00` : pedidoSelecionado.prazo)
+                          : `${formatarPrazoBR(pedidoSelecionado.prazo)}${pedidoSelecionado.prazo.length > 10 ? ` ${pedidoSelecionado.prazo.slice(11, 16)}` : ""}`}
                         disabled={!editandoPedido}
                         required={false}
                         onChange={(e) =>
@@ -357,36 +493,37 @@ function Pedidos() {
                   </div>
                 </div>
 
-                <div className="linhaDetalhes2">
+                {pedidoSelecionado.itens.length ? (
+                  <>
+                    <ItensPedido itens={pedidoSelecionado.itens} produtos={produtos} disabled={!editandoPedido || salvando}
+                      carregando={carregandoProdutos} erro={erroProdutos}
+                      onChange={itens => {
+                        setPedidoSelecionado(prev => ({ ...prev, itens }));
+                        setItensAlterados(true);
+                      }} />
+                    {editandoPedido && pedidoSelecionado.itens.some(i => i.idItem != null && (i.custoUnitario == null || i.precoUnitario == null)) && (
+                      <p className="infoPedido">Itens antigos sem preço ou custo: selecione novamente o produto se quiser atualizar a lista de itens. Para editar apenas cliente, prazo ou status, mantenha a lista como está.</p>
+                    )}
+                  </>
+                ) : (
                   <div className="campoDetalhe campoQuantidade">
                     <label>Quantidade a ser entregue</label>
-                    <Input
-                      value={pedidoSelecionado.quantidade}
-                      disabled={!editandoPedido}
-                      required={false}
-                      onChange={(e) =>
-                        setPedidoSelecionado({
-                          ...pedidoSelecionado,
-                          quantidade: e.target.value,
-                        })
-                      }
-                    />
+                    <Input value={pedidoSelecionado.quantidade} disabled={!editandoPedido} required={false}
+                      onChange={e => setPedidoSelecionado(prev => ({ ...prev, quantidade: e.target.value }))} />
                   </div>
-
-                  <div className="campoDetalhe campoDescricao">
-                    <label>Descrição</label>
-                    <Input
-                      value={pedidoSelecionado.descricao}
-                      disabled={!editandoPedido}
-                      required={false}
-                      onChange={(e) =>
-                        setPedidoSelecionado({
-                          ...pedidoSelecionado,
-                          descricao: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
+                )}
+                <div className="campoDetalhe campoDescricao">
+                  <label>Descrição</label>
+                  <Input value={pedidoSelecionado.descricao} disabled={!editandoPedido} required={false}
+                    onChange={e => setPedidoSelecionado(prev => ({ ...prev, descricao: e.target.value }))} />
+                </div>
+                <div className="campoDetalhe comprovantePedido">
+                  <label>Comprovante de pagamento</label>
+                  {pedidoSelecionado.temComprovante ? (
+                    <a className="linkComprovantePedido" href={`${API_URL}${API_PEDIDOS}/${encodeURIComponent(pedidoSelecionado.id)}/comprovante`}>
+                      Baixar comprovante
+                    </a>
+                  ) : <p className="infoPedido">Nenhum comprovante anexado.</p>}
                 </div>
 
                 <div className="botoesDetalhesPedido">
@@ -405,6 +542,7 @@ function Pedidos() {
                   >
                     <Button
                       type="button"
+                      disabled={salvando}
                       texto={editandoPedido ? "Salvar" : "Editar"}
                     />
                   </div>
@@ -494,13 +632,13 @@ function Pedidos() {
       ===================================================== */}
       {modalNovoPedidoAberto && (
         <div className="modalOverlay">
-          <div className="modalConteudo" style={{ maxWidth: "820px" }}>
+          <div className="modalConteudo modalItensPedido" style={{ maxWidth: "820px" }}>
             <div className="modalCabecalho">
               <h2>Registrar novo pedido</h2>
               <button
                 type="button"
                 className="botaoFecharModal"
-                onClick={() => setModalNovoPedidoAberto(false)}
+                onClick={fecharNovoPedido}
               >
                 &times;
               </button>
@@ -571,46 +709,31 @@ function Pedidos() {
                   </div>
                 </div>
 
-                <div className="linhaPedido2">
-                  <div className="campoRegistrar campoQuantidade">
-                    <label>
-                      Quantidade a ser entregue <span>*</span>
-                    </label>
-                    <Input
-                      type="number"
-                      min="1"
-                      placeholder="00"
-                      required={true}
-                      value={novoPedidoForm.quantidade}
-                      onChange={(e) =>
-                        setNovoPedidoForm({ ...novoPedidoForm, quantidade: e.target.value })
-                      }
-                    />
-                  </div>
+                <ItensPedido itens={novoPedidoForm.itens} produtos={produtos}
+                  carregando={carregandoProdutos} erro={erroProdutos} disabled={salvando}
+                  onChange={itens => setNovoPedidoForm(prev => ({ ...prev, itens }))} />
+                <div className="campoRegistrar campoDescricao">
+                  <label>Descrição <span>*</span></label>
+                  <Input placeholder="Escreva aqui a descrição..." required={true}
+                    value={novoPedidoForm.descricao}
+                    onChange={e => setNovoPedidoForm(prev => ({ ...prev, descricao: e.target.value }))} />
+                </div>
 
-                  <div className="campoRegistrar campoDescricao">
-                    <label>
-                      Descrição <span>*</span>
-                    </label>
-                    <Input
-                      placeholder="Escreva aqui a descrição..."
-                      required={true}
-                      value={novoPedidoForm.descricao}
-                      onChange={(e) =>
-                        setNovoPedidoForm({ ...novoPedidoForm, descricao: e.target.value })
-                      }
-                    />
-                  </div>
+                {/* O comprovante é opcional e não interfere nos cálculos do pedido. */}
+                <div className="campoRegistrar comprovantePedido">
+                  <label htmlFor="comprovantePedido">Comprovante de pagamento (opcional)</label>
+                  <input type="file" id="comprovantePedido" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={selecionarComprovante} disabled={salvando} />
+                  <p className="infoPedido">PDF, PNG, JPG, JPEG ou WebP (máx. 10 MB)</p>
                 </div>
 
                 <div className="botoesRegistrarPedido">
                   <div
                     className="botaoContorno"
-                    onClick={() => setModalNovoPedidoAberto(false)}
+                    onClick={fecharNovoPedido}
                   >
                     <Button type="button" texto="Cancelar" />
                   </div>
-                  <Button type="submit" texto="Registrar" />
+                  <Button type="submit" texto={salvando ? "Registrando..." : "Registrar"} disabled={salvando || carregandoProdutos || !!erroProdutos || !produtos.length} />
                 </div>
               </form>
             </div>

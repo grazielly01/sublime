@@ -489,3 +489,113 @@
   from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+/* =====================================================
+   PRODUTOS E VALORES DO PEDIDO
+   Somente os novos elementos da tela de pedidos.
+===================================================== */
+.tudoPedidos .listaItensCardPedido {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--cor-texto-secundario);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.tudoPedidos .rodapeCardPedido {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.tudoPedidos .valoresCardPedido {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tudoPedidos .valoresCardPedido span {
+  font-size: 12px;
+  color: var(--cor-texto-secundario);
+}
+
+.tudoPedidos .valoresCardPedido .valorPedido {
+  margin-top: 4px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.tudoPedidos .rodapeCardPedido .botaoDetalhes {
+  margin-left: auto;
+}
+
+/* Vários produtos podem ocupar mais espaço; o modal ganha rolagem interna. */
+.tudoPedidos .modalItensPedido {
+  max-height: 88vh;
+}
+
+.tudoPedidos .modalItensPedido .modalCorpo {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tudoPedidos .itensPedidoFormulario {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tudoPedidos .rotuloItensPedido {
+  font: 600 14px "Inter", sans-serif;
+  color: #1f2937;
+}
+
+.tudoPedidos .linhaItemPedido {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.tudoPedidos .linhaItemPedido:has(input:disabled) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.tudoPedidos .botaoItemPedido {
+  align-self: flex-start;
+  width: fit-content;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #c9939a;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--cor-primaria);
+  font: 600 13px "Inter", sans-serif;
+  cursor: pointer;
+}
+
+.tudoPedidos .linhaItemPedido .botaoItemPedido {
+  align-self: end;
+}
+
+.tudoPedidos .botaoItemPedido:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.tudoPedidos .linkComprovantePedido {
+  color: var(--cor-primaria);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.tudoPedidos .comprovantePedido input[type="file"] {
+  height: auto;
+  min-height: 44px;
+}
+
+@media (max-width: 600px) {
+  .tudoPedidos .valoresCardPedido { grid-template-columns: 1fr; }
+  .tudoPedidos .linhaItemPedido { grid-template-columns: minmax(0, 1fr) 100px; }
+  .tudoPedidos .linhaItemPedido .botaoItemPedido { grid-column: 1 / -1; }
+}
