@@ -629,3 +629,26 @@
   transform-origin: left;
   transition: width 0.35s var(--suave);
 }
+
+/* Campos novos da ordem: mantém a mesma aparência dos inputs já existentes. */
+.production-page .formRegistrarProducao select {
+  width: 100%; min-width: 0; height: 46px; padding: 10px 14px;
+  border: 1px solid #C9939A; border-radius: 8px; background: #FFFFFF;
+  color: #1F2937; font: 14px "Inter", sans-serif; box-sizing: border-box;
+}
+.production-page .formRegistrarProducao select:focus { outline: 2px solid #8E1027; outline-offset: 2px; }
+.production-page .formRegistrarProducao select:disabled,
+.production-page .formRegistrarProducao input:read-only { background: #FFF9F7; }
+.production-page .itensOrdemProducao { display: grid; gap: 12px; }
+.production-page .linhaItemProducao { display: grid; grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) auto; gap: 10px; align-items: end; }
+.production-page .linhaItemProducao .action { margin-top: 0; justify-content: center; }
+.production-page .itensOrdemProducao > .action { justify-self: start; margin-top: 0; }
+.production-page .itensCardProducao { margin-top: 12px; color: var(--texto-secundario); font-size: 14px; overflow-wrap: anywhere; }
+.production-page .botaoDetalhesProducao { margin-right: 8px; }
+.production-page .status.delivered { background: #EEEAE9; color: #6B6361; }
+.production-page .status.cancelled { background: #FDE8EA; color: #B91C1C; }
+.production-page .order:has(.status.cancelled) { box-shadow: inset 3px 0 0 #B91C1C; }
+.production-page button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 600px) {
+  .production-page .linhaItemProducao { grid-template-columns: 1fr; }
+}

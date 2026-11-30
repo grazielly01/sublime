@@ -1,4 +1,3 @@
-
 import "./visaogeral.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
@@ -14,61 +13,64 @@ function VisaoGeral() {
   const [modalMetasAberto, setModalMetasAberto] = useState(false);
   const [modalPedidosAberto, setModalPedidosAberto] = useState(false);
 
-  // Estados dos indicadores dinâmicos
-  const [pedidosAbertos, setPedidosAbertos] = useState("...");
-  const [itensEmBaixa, setItensEmBaixa] = useState("...");
+  // Todos os indicadores e listas vêm da mesma consulta ao backend.
+  const [resumo, setResumo] = useState(null);
+  const [erroResumo, setErroResumo] = useState(false);
 
-  // Busca os indicadores assim que a tela abre
+  // Atualiza ao abrir a tela, voltar à aba ou enquanto ela estiver aberta.
   useEffect(() => {
     let componenteAtivo = true;
-
+    let consultando = false;
     const carregarIndicadores = async () => {
+      if (!componenteAtivo || consultando) return;
+      consultando = true;
       try {
-        // Requisição para o backend
-        const resposta = await fetch(
-          "http://localhost:3000/dashboard/resumo"
-        );
-
-        // Verifica se a requisição funcionou
-        if (!resposta.ok) {
-          throw new Error("Erro ao buscar os indicadores.");
-        }
-
-        // Converte a resposta para JSON
+        const api = import.meta.env.VITE_API_URL || "http://localhost:3000";
+        const resposta = await fetch(`${api}/dashboard/resumo`, { cache: "no-store" });
+        if (!resposta.ok) throw new Error("Erro ao buscar os indicadores.");
         const resultado = await resposta.json();
-
-        // Evita atualizar estados após desmontagem
+        if (!resultado.data) throw new Error("Resposta inválida do backend.");
         if (!componenteAtivo) return;
-
-        // Atualiza os indicadores
-        setPedidosAbertos(resultado.data.pedidosAbertos);
-        setItensEmBaixa(resultado.data.itensEmBaixa);
-
+        setResumo(resultado.data);
+        setErroResumo(false);
       } catch (erro) {
         console.error("Erro ao carregar indicadores:", erro);
-
-        if (!componenteAtivo) return;
-
-        // Mostra um traço caso não consiga carregar
-        setPedidosAbertos("—");
-        setItensEmBaixa("—");
+        if (componenteAtivo) {
+          setResumo(null);
+          setErroResumo(true);
+        }
+      } finally {
+        consultando = false;
       }
     };
 
     carregarIndicadores();
-
-    // Limpeza do efeito
+    const intervalo = window.setInterval(carregarIndicadores, 30000);
+    window.addEventListener("focus", carregarIndicadores);
     return () => {
       componenteAtivo = false;
+      window.clearInterval(intervalo);
+      window.removeEventListener("focus", carregarIndicadores);
     };
   }, []);
+
+  const indisponivel = erroResumo ? "—" : "...";
+  const formatarMoeda = (valor) => Number(valor).toLocaleString("pt-BR", {
+    style: "currency", currency: "BRL"
+  });
+  const pedidosAbertos = resumo?.pedidosAbertos ?? indisponivel;
+  const itensEmBaixa = resumo?.itensEmBaixa ?? indisponivel;
+  const variacao = resumo?.variacaoFaturamento;
+  const variacaoTexto = !resumo ? indisponivel : variacao == null
+    ? "Sem base de comparação"
+    : `${variacao > 0 ? "+" : ""}${variacao.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% vs. mês anterior`;
 
   const kpis = [
     {
       titulo: "Faturamento (mês)",
-      valor: "R$ 84.320,80",
-      variacao: "+12,4%",
-      tipo: "positivo",
+      valor: resumo?.faturamentoMes == null ? indisponivel : formatarMoeda(resumo.faturamentoMes),
+      variacao: variacaoTexto,
+      tipo: variacao < 0 ? "negativo" : "positivo",
       icone: (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2v20" />
@@ -79,7 +81,7 @@ function VisaoGeral() {
     {
       titulo: "Pedidos abertos",
       valor: pedidosAbertos,
-      variacao: "+5 hoje",
+      variacao: resumo?.pedidosAbertosHoje == null ? indisponivel : `+${resumo.pedidosAbertosHoje} hoje`,
       tipo: "positivo",
       icone: (
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -91,10 +93,10 @@ function VisaoGeral() {
       ),
     },
     {
-      titulo: "Produção do dia",
-      valor: "238 un.",
-      variacao: "-24 hoje",
-      tipo: "negativo",
+      titulo: "Produção em andamento",
+      valor: resumo?.producaoEmAndamento == null ? indisponivel : resumo.producaoEmAndamento,
+      variacao: "Ordens ativas",
+      tipo: "positivo",
       icone: (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 7h18v14H3z" />
@@ -119,63 +121,10 @@ function VisaoGeral() {
     },
   ];
 
-  const pedidosRecentes = [
-    {
-      cliente: "Padaria Seu Zé",
-      itens: "45 bolos formigueiro",
-      status: "Em produção",
-      horario: "Hoje 16:30h",
-    },
-    {
-      cliente: "Padaria Estrella",
-      itens: "30 donuts m., 30 donuts c.",
-      status: "Aguardando",
-      horario: "13/06 09h",
-    },
-    {
-      cliente: "Delícias da Cidinha",
-      itens: "30 ovos de páscoa",
-      status: "Pronto",
-      horario: "Hoje 17h",
-    },
-    {
-      cliente: "Confeitaria Arco-Íris",
-      itens: "15 cupcakes, 20 cookies",
-      status: "Entregue",
-      horario: "Ontem 08h",
-    },
-  ];
-
-  const produtosLucrativos = [
-    {
-      posicao: "1º",
-      nome: "Bolo Red Velvet",
-      vendidos: "310",
-      produzidos: "340",
-      lucro: "R$ 1.208,00",
-    },
-    {
-      posicao: "2º",
-      nome: "Cookies Caramelo",
-      vendidos: "302",
-      produzidos: "335",
-      lucro: "R$ 936,00",
-    },
-    {
-      posicao: "3º",
-      nome: "Mousse Maracujá",
-      vendidos: "254",
-      produzidos: "254",
-      lucro: "R$ 905,00",
-    },
-    {
-      posicao: "4º",
-      nome: "Torta Prestígio",
-      vendidos: "204",
-      produzidos: "230",
-      lucro: "R$ 841,00",
-    },
-  ];
+  // A tela principal mostra os quatro pedidos mais novos; o modal mostra todos.
+  const pedidosRecentes = resumo?.pedidosRecentes || [];
+  const produtosLucrativos = resumo?.produtosLucrativos || [];
+  const mensagemLista = (mensagem) => erroResumo ? "Não foi possível carregar os dados." : !resumo ? "Carregando..." : mensagem;
 
   const metas = [
     {
@@ -256,8 +205,9 @@ function VisaoGeral() {
               </div>
 
               <div className="listaPedidosRecentes">
-                {pedidosRecentes.map((p, i) => (
-                  <div className="cardPedidoRecente" key={i}>
+                {pedidosRecentes.length === 0 && <p>{mensagemLista("Nenhum pedido cadastrado.")}</p>}
+                {pedidosRecentes.slice(0, 4).map((p, i) => (
+                  <div className="cardPedidoRecente" key={p.id}>
                     <div className="dadosPedido">
                       <h3>{p.cliente}</h3>
                       <p>{p.itens}</p>
@@ -283,8 +233,9 @@ function VisaoGeral() {
               <h2>Produtos mais lucrativos</h2>
 
               <div className="listaProdutos">
+                {produtosLucrativos.length === 0 && <p>{mensagemLista("Nenhum produto com margem cadastrada.")}</p>}
                 {produtosLucrativos.map((p, i) => (
-                  <div className="cardProduto" key={i}>
+                  <div className="cardProduto" key={p.id}>
                     <div className="dadosPedido">
                       <h3>
                         <span className="posicaoProduto">
@@ -294,12 +245,12 @@ function VisaoGeral() {
                       </h3>
 
                       <p>
-                        {p.vendidos} vendidos | Produzidos:{" "}
+                        Produzidos:{" "}
                         {p.produzidos}
                       </p>
 
                       <p className="lucroProduto">
-                        Lucro: {p.lucro}
+                        Lucro: {p.lucro == null ? "Não informado" : formatarMoeda(p.lucro)}
                       </p>
                     </div>
                   </div>
@@ -516,8 +467,9 @@ function VisaoGeral() {
 
             <div className="modalCorpo">
               <div className="listaPedidosRecentes">
+                {pedidosRecentes.length === 0 && <p>{mensagemLista("Nenhum pedido cadastrado.")}</p>}
                 {pedidosRecentes.map((p, i) => (
-                  <div className="cardPedidoRecente" key={i}>
+                  <div className="cardPedidoRecente" key={p.id}>
 
                     <div className="dadosPedido">
                       <h3>{p.cliente}</h3>

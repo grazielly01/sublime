@@ -25,9 +25,56 @@ async function requisicao(caminho, metodo = "GET", dados) {
 
 const API_PRODUCAO = "/producao";
 
+// Os nomes e quantidades ficam na ordem, mesmo que o pedido seja alterado depois.
+const opcoesStatus = [
+  { value: "NA_FILA", label: "Aguardando", kind: "queued" },
+  { value: "EM_ANDAMENTO", label: "Em produção", kind: "progressing" },
+  { value: "CONCLUIDO", label: "Pronto", kind: "finished" },
+  { value: "ENTREGUE", label: "Entregue", kind: "delivered" },
+  { value: "CANCELADO", label: "Cancelado", kind: "cancelled" },
+];
+const statusPedido = { AGUARDANDO: "NA_FILA", EM_PRODUCAO: "EM_ANDAMENTO", PRONTO: "CONCLUIDO", ENTREGUE: "ENTREGUE", CANCELADO: "CANCELADO" };
+const formularioVazio = () => ({ cliente: "", prazo: "", status: "NA_FILA", itens: [{ nome: "", quantidade: "" }] });
+
 function mapearOrdem(item) {
-  const status = { NA_FILA: ["Na fila", "queued"], EM_ANDAMENTO: ["Em andamento", "progressing"], CONCLUIDO: ["Concluído", "finished"] }[item.status] || ["Na fila", "queued"];
-  return { id: item.id, name: item.produto, team: item.equipe || "Equipe não informada", total: item.quantidadeTotal, done: item.quantidadeFeita, status: status[0], kind: status[1], prazo: item.prazo || "", time: item.tempoEstimado || "" };
+  const status = opcoesStatus.find(s => s.value === item.status) || opcoesStatus[0];
+  return { id: item.id, name: item.produto, cliente: item.cliente || "", itens: item.itens || [{ nome: item.produto, quantidade: item.quantidadeTotal }], total: item.quantidadeTotal, done: item.quantidadeFeita, status: status.label, codigoStatus: status.value, kind: status.kind, prazo: item.prazo || "", time: item.tempoEstimado || "" };
+}
+
+// O mesmo formulário serve para registrar e editar, sem duplicar os campos.
+function CamposOrdem({ dados, alterar, bloqueado = false }) {
+  const mudarItem = (index, campo, valor) => alterar({ ...dados, itens: dados.itens.map((item, i) => i === index ? { ...item, [campo]: valor } : item) });
+  return (
+    <div className="cardFormProducao">
+      <label><span>Nome do cliente <b>*</b></span>
+        <input value={dados.cliente} maxLength={80} required readOnly={bloqueado} onChange={e => alterar({ ...dados, cliente: e.target.value })} />
+      </label>
+      <div className="linhaDuplaProducao">
+        <label className="campoPrazoProducao"><span>Data de entrega <b>*</b></span>
+          <input type="date" value={dados.prazo} required readOnly={bloqueado} onChange={e => alterar({ ...dados, prazo: e.target.value })} />
+        </label>
+        <label><span>Status <b>*</b></span>
+          <select value={dados.codigoStatus || dados.status} disabled={bloqueado} onChange={e => alterar({ ...dados, status: e.target.value, codigoStatus: e.target.value })}>
+            {opcoesStatus.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="itensOrdemProducao">
+        {dados.itens.map((item, i) => (
+          <div className="linhaItemProducao" key={i}>
+            <label><span>Produto {i + 1} <b>*</b></span>
+              <input value={item.nome} required maxLength={100} readOnly={bloqueado} placeholder="Nome do produto" onChange={e => mudarItem(i, "nome", e.target.value)} />
+            </label>
+            <label><span>Quantidade <b>*</b></span>
+              <input type="number" min="1" step="1" max="2147483647" value={item.quantidade} required readOnly={bloqueado} onChange={e => mudarItem(i, "quantidade", e.target.value)} />
+            </label>
+            {!bloqueado && <button type="button" className="action start" disabled={dados.itens.length === 1} onClick={() => alterar({ ...dados, itens: dados.itens.filter((_, j) => j !== i) })}>Remover</button>}
+          </div>
+        ))}
+        {!bloqueado && <button type="button" className="action start" disabled={dados.itens.length >= 200} onClick={() => alterar({ ...dados, itens: [...dados.itens, { nome: "", quantidade: "" }] })}>+ Adicionar produto</button>}
+      </div>
+    </div>
+  );
 }
 
 export default function Producao() {
@@ -35,11 +82,39 @@ export default function Producao() {
 
   // Estados do pop-up Registrar Nova Ordem
   const [modalNovaOrdemAberto, setModalNovaOrdemAberto] = useState(false);
-  const [form, setForm] = useState({
-    nome: "",
-    quantidade: "",
-    prazo: "",
-  });
+  const [form, setForm] = useState(formularioVazio);
+  const [pedidos, setPedidos] = useState([]);
+  const [pedidoEscolhido, setPedidoEscolhido] = useState("");
+  const [erroPedidos, setErroPedidos] = useState("");
+  const [entregasPendentes, setEntregasPendentes] = useState(0);
+  const [salvando, setSalvando] = useState(false);
+
+  const abrirNovaOrdem = async () => {
+    setPedidoEscolhido("");
+    setForm(formularioVazio());
+    setPedidos([]);
+    setErroPedidos("");
+    setModalNovaOrdemAberto(true);
+    try {
+      const resultado = await requisicao("/pedidos");
+      const lista = Array.isArray(resultado) ? resultado : resultado.data;
+      if (!Array.isArray(lista)) throw new Error("Não foi possível carregar os pedidos.");
+      setPedidos(lista);
+    } catch (error) { setErroPedidos(error.message); }
+  };
+
+  // Só preenche os campos. O pedido original não é alterado.
+  const escolherPedido = (id) => {
+    setPedidoEscolhido(id);
+    if (!id) { setForm(formularioVazio()); return; }
+    const pedido = pedidos.find(p => String(p.id) === id);
+    if (!pedido) return;
+    const itens = Array.isArray(pedido.itens) && pedido.itens.length
+      ? pedido.itens.map(i => ({ nome: i.nome || "", quantidade: i.quantidade ?? "" }))
+      : [{ nome: pedido.produto || "", quantidade: pedido.itensCount || "" }];
+    const prazo = String(pedido.entrega || "");
+    setForm({ cliente: pedido.cliente || "", prazo: /^\d{4}-\d{2}-\d{2}/.test(prazo) ? prazo.slice(0, 10) : "", status: statusPedido[pedido.status] || "NA_FILA", itens });
+  };
 
   // Estados do pop-up Detalhes da Ordem
   const [modalDetalhesOrdemAberto, setModalDetalhesOrdemAberto] = useState(false);
@@ -49,17 +124,13 @@ export default function Producao() {
   // Estado do pop-up Confirmar Exclusão
   const [modalConfirmarExclusaoAberto, setModalConfirmarExclusaoAberto] = useState(false);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-  };
-
   const carregarOrdens = async () => {
     try {
       const dados = await requisicao(API_PRODUCAO);
       if (!Array.isArray(dados.fila)) throw new Error("Resposta de produção inválida.");
       const lista = dados.fila.map(mapearOrdem);
       setOrders(lista);
+      setEntregasPendentes(dados.kpis?.entregasPendentes ?? 0);
       return lista;
     } catch (error) { alert(error.message); }
   };
@@ -68,28 +139,31 @@ export default function Producao() {
 
   const handleSubmitNovaOrdem = async (e) => {
     e.preventDefault();
+    if (salvando) return;
+    setSalvando(true);
     try {
-      await requisicao(API_PRODUCAO, "POST", { produto: form.nome.trim(), quantidadeTotal: Number(form.quantidade), prazo: form.prazo });
-      setForm({ nome: "", quantidade: "", prazo: "" });
+      await requisicao(API_PRODUCAO, "POST", form);
+      setForm(formularioVazio());
       setModalNovaOrdemAberto(false);
       await carregarOrdens();
-    } catch (error) { alert(error.message); }
+    } catch (error) { alert(error.message); } finally { setSalvando(false); }
   };
 
   const abrirDetalhesOrdem = (order) => {
-    setOrdemSelecionada({ ...order });
+    setOrdemSelecionada({ ...order, itens: order.itens.map(i => ({ ...i })) });
     setEditandoOrdem(false);
     setModalDetalhesOrdemAberto(true);
   };
 
   const salvarEdicaoOrdem = async () => {
-    if (!ordemSelecionada) return;
+    if (!ordemSelecionada || salvando) return;
+    setSalvando(true);
     try {
-      await requisicao(`${API_PRODUCAO}/${encodeURIComponent(ordemSelecionada.id)}`, "PUT", { produto: ordemSelecionada.name.trim(), quantidadeTotal: Number(ordemSelecionada.total), prazo: ordemSelecionada.prazo });
+      await requisicao(`${API_PRODUCAO}/${encodeURIComponent(ordemSelecionada.id)}`, "PUT", { cliente: ordemSelecionada.cliente, itens: ordemSelecionada.itens, prazo: ordemSelecionada.prazo, status: ordemSelecionada.codigoStatus });
       setEditandoOrdem(false);
       setModalDetalhesOrdemAberto(false);
       await carregarOrdens();
-    } catch (error) { alert(error.message); }
+    } catch (error) { alert(error.message); } finally { setSalvando(false); }
   };
 
   const solicitarExclusaoOrdem = () => {
@@ -144,7 +218,7 @@ export default function Producao() {
           <button
             type="button"
             className="btnnovaordem"
-            onClick={() => setModalNovaOrdemAberto(true)}
+            onClick={abrirNovaOrdem}
           >
             Nova ordem
           </button>
@@ -167,18 +241,18 @@ export default function Producao() {
 
           <article className="metric">
             <div className="metric-label">ORDENS ATIVAS</div>
-            <div className="metric-number wine">{orders.length}</div>
+            <div className="metric-number wine">{orders.filter(o => ["queued", "progressing", "finished"].includes(o.kind)).length}</div>
             <div className="metric-text">
-              {orders.filter((o) => o.kind === "progressing").length} em andamento ·{" "}
-              {orders.filter((o) => o.kind === "queued").length} na fila ·{" "}
-              {orders.filter((o) => o.kind === "finished").length} concluída
+              {orders.filter((o) => o.kind === "progressing").length} em produção ·{" "}
+              {orders.filter((o) => o.kind === "queued").length} aguardando ·{" "}
+              {orders.filter((o) => o.kind === "finished").length} pronto
             </div>
           </article>
 
           <article className="metric">
-            <div className="metric-label">PERDAS HOJE</div>
-            <div className="metric-number">—</div>
-            <div className="metric-text">Sem dados de perdas</div>
+            <div className="metric-label">ENTREGAS PENDENTES</div>
+            <div className="metric-number">{entregasPendentes}</div>
+            <div className="metric-text">Ordens ativas com entrega prevista até hoje</div>
           </article>
         </section>
 
@@ -186,6 +260,7 @@ export default function Producao() {
         <section className="queue">
           <h2>Fila de produção</h2>
           <div className="orders">
+            {orders.length === 0 && <p className="metric-text">Nenhuma ordem de produção cadastrada.</p>}
             {orders.map((order, index) => {
               const percent = order.total > 0 ? Math.round((order.done / order.total) * 100) : 0;
               return (
@@ -199,10 +274,14 @@ export default function Producao() {
                     <div>
                       <h3>{order.name}</h3>
                       <div className="team">
-                        {order.team} · {order.total} unidades
+                        {order.cliente || "Cliente não informado"} · {order.total} unidades
                       </div>
                     </div>
                     <span className={`status ${order.kind}`}>{order.status}</span>
+                  </div>
+
+                  <div className="itensCardProducao">
+                    {order.itens.map((item, i) => <div key={i}>{item.nome} — {item.quantidade} un.</div>)}
                   </div>
 
                   <div className="progress">
@@ -214,6 +293,7 @@ export default function Producao() {
                     <span>{order.done} / {order.total} ({percent}%)</span>
                   </div>
 
+                  <button type="button" className="action start botaoDetalhesProducao" onClick={e => { e.stopPropagation(); abrirDetalhesOrdem(order); }}>Ver detalhes</button>
                   {order.kind === "progressing" && (
                     <button
                       className="action complete"
@@ -259,51 +339,15 @@ export default function Producao() {
             </div>
             <div className="modalCorpo">
               <form className="formRegistrarProducao" onSubmit={handleSubmitNovaOrdem}>
-                <div className="cardFormProducao">
-                  <label className="campoNomeProducao">
-                    <span>
-                      Nome do produto a ser produzido <b>*</b>
-                    </span>
-                    <input
-                      type="text"
-                      name="nome"
-                      placeholder="Escreva aqui o nome..."
-                      value={form.nome}
-                      onChange={handleChange}
-                      required
-                    />
-                  </label>
-
-                  <div className="linhaDuplaProducao">
-                    <label className="campoQuantidadeProducao">
-                      <span>
-                        Quantidade a ser produzido (unidade) <b>*</b>
-                      </span>
-                      <input
-                        type="number"
-                        min="1"
-                        name="quantidade"
-                        placeholder="00"
-                        value={form.quantidade}
-                        onChange={handleChange}
-                        required
-                      />
-                    </label>
-
-                    <label className="campoPrazoProducao">
-                      <span>
-                        Prazo <b>*</b>
-                      </span>
-                      <input
-                        type="date"
-                        name="prazo"
-                        value={form.prazo}
-                        onChange={handleChange}
-                        required
-                      />
-                    </label>
-                  </div>
-                </div>
+                <label>
+                  <span>Selecionar pedido (opcional)</span>
+                  <select value={pedidoEscolhido} onChange={e => escolherPedido(e.target.value)}>
+                    <option value="">Preencher manualmente</option>
+                    {pedidos.map(pedido => <option key={pedido.id} value={String(pedido.id)}>#{pedido.id} — {pedido.cliente} ({pedido.entrega})</option>)}
+                  </select>
+                </label>
+                {erroPedidos && <p role="alert">{erroPedidos} Você ainda pode preencher manualmente.</p>}
+                <CamposOrdem dados={form} alterar={setForm} />
 
                 <div className="acoesFormProducao">
                   <button
@@ -313,7 +357,7 @@ export default function Producao() {
                   >
                     Cancelar
                   </button>
-                  <button type="submit" className="botaoRegistrar">
+                  <button type="submit" className="botaoRegistrar" disabled={salvando}>
                     Registrar
                   </button>
                 </div>
@@ -339,48 +383,7 @@ export default function Producao() {
             </div>
             <div className="modalCorpo">
               <div className="formRegistrarProducao">
-                <div className="cardFormProducao">
-                  <label className="campoNomeProducao">
-                    <span>Nome do produto a ser produzido</span>
-                    <input
-                      type="text"
-                      value={ordemSelecionada.name}
-                      readOnly={!editandoOrdem}
-                      onChange={(e) =>
-                        setOrdemSelecionada({ ...ordemSelecionada, name: e.target.value })
-                      }
-                    />
-                  </label>
-
-                  <div className="linhaDuplaProducao">
-                    <label className="campoQuantidadeProducao">
-                      <span>Quantidade a ser produzido (unidade)</span>
-                      <input
-                        type="number"
-                        value={ordemSelecionada.total}
-                        readOnly={!editandoOrdem}
-                        onChange={(e) =>
-                          setOrdemSelecionada({
-                            ...ordemSelecionada,
-                            total: parseInt(e.target.value, 10) || 0,
-                          })
-                        }
-                      />
-                    </label>
-
-                    <label className="campoPrazoProducao">
-                      <span>Prazo</span>
-                      <input
-                        type="date"
-                        value={ordemSelecionada.prazo || ""}
-                        readOnly={!editandoOrdem}
-                        onChange={(e) =>
-                          setOrdemSelecionada({ ...ordemSelecionada, prazo: e.target.value })
-                        }
-                      />
-                    </label>
-                  </div>
-                </div>
+                <CamposOrdem dados={ordemSelecionada} alterar={setOrdemSelecionada} bloqueado={!editandoOrdem} />
 
                 <div className="acoesFormProducao" style={{ justifyContent: "center" }}>
                   <button
@@ -396,6 +399,7 @@ export default function Producao() {
                     type="button"
                     className="botaoRegistrar"
                     style={{ borderRadius: "999px" }}
+                    disabled={salvando}
                     onClick={() => {
                       if (editandoOrdem) {
                         salvarEdicaoOrdem();

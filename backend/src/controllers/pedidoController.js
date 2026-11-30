@@ -1,4 +1,6 @@
 const prisma = require('../config/database');
+const { sincronizarEntrega } = require('../services/pedidoCalendarioService');
+const { sincronizarCaixaPedido } = require('../services/pedidoCaixaService');
 
 const statusBanco = {
     AGUARDANDO: 'aguardando', EM_PRODUCAO: 'em_produ__o',
@@ -191,7 +193,11 @@ class PedidoController {
                     data_solicitacao_pedido: new Date(), ...dados.prazo, ...comprovante
                 }, select: { id_pedido: true } });
                 await tx.pedido_item.createMany({ data: calculo.linhas.map(i => ({ ...i.data, id_pedido: criado.id_pedido })) });
-                return tx.pedido.findUnique({ where: { id_pedido: criado.id_pedido }, select: selecaoPedido });
+                const completo = await tx.pedido.findUnique({ where: { id_pedido: criado.id_pedido }, select: selecaoPedido });
+                await sincronizarEntrega(tx, completo);
+                // O caixa só recebe o resultado quando o pedido está entregue.
+                await sincronizarCaixaPedido(tx, completo);
+                return completo;
             }, { timeout: 30000 });
             return res.status(201).json(formatar(pedido));
         } catch (erro) { return falha(res, erro, 'Erro ao cadastrar pedido no banco.'); }
@@ -231,7 +237,11 @@ class PedidoController {
                     alteracoes.qtde_produto_pedido = quantidade;
                 }
                 // Alterar cliente, prazo ou status não recalcula os preços nem apaga o comprovante.
-                return tx.pedido.update({ where: { id_pedido: id }, data: alteracoes, select: selecaoPedido });
+                const atualizado = await tx.pedido.update({ where: { id_pedido: id }, data: alteracoes, select: selecaoPedido });
+                await sincronizarEntrega(tx, atualizado);
+                // O caixa só recebe o resultado quando o pedido está entregue.
+                await sincronizarCaixaPedido(tx, atualizado);
+                return atualizado;
             }, { timeout: 30000 });
             if (!pedido) return res.status(404).json({ error: 'Pedido não encontrado.' });
             return res.json(formatar(pedido));
@@ -256,7 +266,13 @@ class PedidoController {
             const id = Number(req.params.id);
             const status = normalizarStatus(req.body.status);
             if (!Number.isInteger(id) || id < 1 || !status) return res.status(400).json({ error: 'ID ou status inválido.' });
-            const pedido = await prisma.pedido.update({ where: { id_pedido: id }, data: { status_pedido: status }, select: selecaoPedido });
+            const pedido = await prisma.$transaction(async tx => {
+                const atualizado = await tx.pedido.update({ where: { id_pedido: id }, data: { status_pedido: status }, select: selecaoPedido });
+                await sincronizarEntrega(tx, atualizado);
+                // O caixa só recebe o resultado quando o pedido está entregue.
+                await sincronizarCaixaPedido(tx, atualizado);
+                return atualizado;
+            }, { timeout: 30000 });
             return res.json(formatar(pedido));
         } catch (erro) { return falha(res, erro, 'Erro ao alterar status do pedido.'); }
     }
