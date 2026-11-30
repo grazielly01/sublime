@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import './App.css';
+import "./App.css";
 import Sidebar from "./componentes/Sidebar/Sidebar.jsx";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 // Importando páginas
 import Login from "./pages/login/login.jsx";
@@ -64,6 +64,7 @@ function App() {
 
   // Verifica se está em uma tela de autenticação (sem Sidebar)
   const isAuthPage =
+    location.pathname === "/" ||
     location.pathname === "/login" ||
     location.pathname === "/cadastro" ||
     location.pathname === "/esqueci-senha";
@@ -87,10 +88,11 @@ function App() {
 
       <div className={isAuthPage ? "conteudoLogin" : "tudoMenosSidebar"}>
         <Routes>
+          {/* Tela inicial e autenticação */}
+          <Route path="/" element={<Login />} />
           <Route path="/login" element={<Login />} />
           <Route path="/cadastro" element={<Cadastro />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
-          <Route path="/" element={<VisaoGeral />} />
 
           {/* Estoque */}
           <Route path="/estoque" element={<Estoque />} />
@@ -152,6 +154,9 @@ function App() {
           <Route path="/sistemaconfig" element={<SistemaConfig />} />
           <Route path="/segurancaconfig" element={<SegurancaConfig />} />
           <Route path="/registrarconfig" element={<RegistrarConfig />} />
+
+          {/* Qualquer rota inválida volta para o login */}
+          <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </div>
     </div>
