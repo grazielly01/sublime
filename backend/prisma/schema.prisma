@@ -41,11 +41,13 @@ model entradas {
 
 model evento {
   id_evento          Int                      @id @default(autoincrement())
-  titulo_evento      String?                  @db.VarChar(80)
+  titulo_evento      String?                  @db.VarChar(100)
   data_inicio_evento DateTime?                @db.DateTime(0)
   data_fim_evento    DateTime?                @db.DateTime(0)
   categoria_evento   evento_categoria_evento?
-  descricao_evento   String?                  @db.VarChar(255)
+  descricao_evento   String?                  @db.Text
+  id_pedido_origem Int? @unique(map: "uq_evento_pedido")
+  pedido_origem pedido? @relation(fields: [id_pedido_origem], references: [id_pedido], onDelete: Cascade, onUpdate: Cascade, map: "fk_evento_pedido")
 }
 
 model fabrica {
@@ -158,6 +160,7 @@ model pedido {
   pedido_item             pedido_item[]
   comprovante_pedido      Bytes?  @db.LongBlob
   comprovante_tipo_pedido String? @db.VarChar(50)
+  evento_entrega evento?
 
   @@index([cliente_pedido], map: "fk_pedido_cliente")
 }

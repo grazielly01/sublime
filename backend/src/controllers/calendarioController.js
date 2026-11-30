@@ -8,7 +8,8 @@ function formatar(id, data, titulo, categoria, descricao, origem) {
   const [ano, mes, dia] = diaISO(data).split('-').map(Number);
   return {id, dia, mes:mes-1, ano, titulo, categoria, descricao:descricao || '', ...(origem ? {origem} : {})};
 }
-function evento(e) { return formatar(e.id_evento,e.data_inicio_evento,e.titulo_evento || 'Evento',Object.keys(categorias).find(k=>categorias[k]===e.categoria_evento) || 'outro', e.descricao_evento); }
+// A entrega agora é um registro real da tabela evento, não uma cópia virtual.
+function evento(e) { return formatar(e.id_evento,e.data_inicio_evento,e.titulo_evento || 'Evento',Object.keys(categorias).find(k=>categorias[k]===e.categoria_evento) || 'outro', e.descricao_evento, e.id_pedido_origem != null ? 'pedido' : undefined); }
 function validar(body) {
   const titulo = String(body.titulo || '').trim();
   const prazo = String(body.prazo || '');
@@ -23,8 +24,9 @@ function falha(res,e) { console.error('Calendário:',e); return res.status(e.cod
 class CalendarioController {
  async listar(req,res) {
   try {
-   const [eventos,ordens,pedidos]=await Promise.all([prisma.evento.findMany(),prisma.ordens_producao.findMany(),prisma.pedido.findMany({include:{cliente:true}})]);
-   const data=[...eventos.map(evento),...ordens.map(o=>formatar(`ordem-${o.id_ordem}`,o.prazo_ordem,`${o.quantidade_total} ${o.nome_produto_ordem}`,'producao',`Ordem de produção: ${o.status_ordem || 'na fila'}.`,'ordens_producao')),...pedidos.filter(p=>p.status_pedido!=='cancelado').map(p=>formatar(`pedido-${p.id_pedido}`,p.data_entrega_pedido,p.nome_produto_pedido || `Pedido #${p.id_pedido}`,'entrega',`Entrega para ${p.cliente?.nome_cliente || 'cliente não informado'}.`,'pedido'))].filter(Boolean).sort((a,b)=>a.ano-b.ano||a.mes-b.mes||a.dia-b.dia);
+   const [eventos,ordens]=await Promise.all([prisma.evento.findMany(),prisma.ordens_producao.findMany()]);
+   // Mantém as ordens de produção como antes. Não consulta pedidos novamente para não duplicar entregas.
+   const data=[...eventos.map(evento),...ordens.map(o=>formatar(`ordem-${o.id_ordem}`,o.prazo_ordem,`${o.quantidade_total} ${o.nome_produto_ordem}`,'producao',`Ordem de produção: ${o.status_ordem || 'na fila'}.`,'ordens_producao'))].filter(Boolean).sort((a,b)=>a.ano-b.ano||a.mes-b.mes||a.dia-b.dia);
    return res.json({total:data.length,data});
   } catch(e) { return falha(res,e); }
  }
@@ -36,10 +38,20 @@ class CalendarioController {
   const id=idValido(req); if(!id)return res.status(400).json({error:'Edite pedidos e ordens na página de origem.'});
   try {
    const atual=await prisma.evento.findUnique({where:{id_evento:id}}); if(!atual)return res.status(404).json({error:'Evento não encontrado.'});
+   // A entrega vinculada só pode mudar pela tela de pedidos.
+   if(atual.id_pedido_origem != null)return res.status(400).json({error:'Edite este evento na página de pedidos.'});
    const anterior=evento(atual); let data; try{data=validar({titulo:anterior.titulo,prazo:diaISO(atual.data_inicio_evento),categoria:anterior.categoria,descricao:anterior.descricao,...req.body});}catch(e){return res.status(400).json({error:e.message});}
    return res.json(evento(await prisma.evento.update({where:{id_evento:id},data})));
   }catch(e){return falha(res,e);}
  }
- async excluir(req,res){const id=idValido(req);if(!id)return res.status(400).json({error:'Exclua pedidos e ordens na página de origem.'});try{await prisma.evento.delete({where:{id_evento:id}});return res.json({mensagem:'Evento excluído.'});}catch(e){return falha(res,e);}}
+ async excluir(req,res){
+  const id=idValido(req);if(!id)return res.status(400).json({error:'Exclua pedidos e ordens na página de origem.'});
+  try{
+   const atual=await prisma.evento.findUnique({where:{id_evento:id}});
+   if(!atual)return res.status(404).json({error:'Evento não encontrado.'});
+   if(atual.id_pedido_origem != null)return res.status(400).json({error:'Exclua este evento na página de pedidos.'});
+   await prisma.evento.delete({where:{id_evento:id}});return res.json({mensagem:'Evento excluído.'});
+  }catch(e){return falha(res,e);}
+ }
 }
 module.exports=new CalendarioController();
