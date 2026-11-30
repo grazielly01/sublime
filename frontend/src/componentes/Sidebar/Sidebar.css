@@ -11,8 +11,8 @@
   left: 0;
   height: 100vh;
   width: 68px;
-  background-color: #fffaf8;
-  border-right: 1px solid #e6d6d0;
+  background-color: #461c10;
+  border-right: 1px solid #603326;
   font-family: "Poppins", "Inter", sans-serif;
   display: flex;
   flex-direction: column;
@@ -25,7 +25,7 @@
 
 .sidebar:hover {
   width: 224px;
-  box-shadow: 6px 0 24px rgba(112, 29, 3, 0.1);
+  box-shadow: 6px 0 24px rgba(46, 16, 7, 0.22);
 }
 
 .topoSidebar {
@@ -34,13 +34,13 @@
   padding: 0 8px !important;
   margin-bottom: 6px;
   border-radius: 0;
-  border-bottom: 1px solid #e6d6d0;
-  background-color: #fffaf8;
+  border-bottom: 1px solid #704335;
+  background-color: #461c10;
   box-sizing: border-box;
 }
 
 .topoSidebar:hover {
-  background-color: #fffaf8;
+  background-color: #461c10;
   color: inherit;
 }
 
@@ -48,8 +48,8 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: #461c10;
-  color: #ffffff;
+  background: #e8c5ae;
+  color: #461c10;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -62,7 +62,7 @@
 
 .marcaTitulo {
   font-weight: 600;
-  color: #461c10;
+  color: #f8eee8;
   font-size: 14px;
 }
 
@@ -70,7 +70,7 @@
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #8c6a60;
+  color: #c9a89b;
   padding: 8px 14px 6px;
   white-space: nowrap;
   opacity: 0;
@@ -100,7 +100,7 @@
   align-items: center;
   gap: 12px;
   padding: 9px 13px;
-  color: #4f3831;
+  color: #f8eee8;
   white-space: nowrap;
   cursor: pointer;
   box-sizing: border-box;
@@ -112,17 +112,17 @@
 }
 
 .itemMenu:hover {
-  background-color: #f5ebe7;
-  color: #461c10;
+  background-color: #602d1e;
+  color: #ffffff;
 }
 
 .itemAtivo {
-  background-color: #461c10;
+  background-color: #78432f;
   color: #ffffff;
 }
 
 .itemAtivo:hover {
-  background-color: #461c10;
+  background-color: #87503b;
   color: #ffffff;
 }
 
@@ -160,9 +160,10 @@
   flex-direction: column;
   gap: 3px;
   padding-top: 4px;
+  border-top: 1px solid #704335;
 }
 
 .itemSair:hover {
-  background-color: #802a120f;
-  color: #461c10;
+  background-color: rgba(255, 130, 110, 0.12);
+  color: #ffb5a7;
 }
