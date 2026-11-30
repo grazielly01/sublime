@@ -137,6 +137,8 @@ model ordens_producao {
   status_ordem         ordens_producao_status_ordem? @default(na_fila)
   prazo_ordem          DateTime                      @db.Date
   data_conclusao_ordem DateTime?                     @db.DateTime(0)
+  nome_cliente_ordem   String?                       @db.VarChar(80)
+  itens_ordem          Json?
 }
 
 
@@ -248,6 +250,8 @@ enum ordens_producao_status_ordem {
   na_fila
   em_andamento
   concluida
+  entregue
+  cancelada
 }
 
 enum produtos_categ_produto {
