@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import "./esqueciSenha.css";
 import Input from "../../componentes/Input/Input.jsx";
 import Button from "../../componentes/Button/Button.jsx";
+import logoIcone from "../../../img/logo-icone.png";
+import logoTexto from "../../../img/logo-texto.png";
+import fraseLogin from "../../../img/frase-login.png";
 
 function EsqueciSenha() {
   const navigate = useNavigate();
@@ -29,16 +32,16 @@ function EsqueciSenha() {
       {/* METADE ESQUERDA: apresentação da marca Sublime */}
       <div className="metadeBonita">
         <div className="topoMarca">
-          <img src="/img/logo-icone.png" alt="Ícone Sublime" className="iconeMarca" />
+          <img src={logoIcone} alt="Ícone Sublime" className="iconeMarca" />
           <div className="textoMarca">
-            <img src="/img/logo-texto.png" alt="Sublime" className="palavraMarca" />
+            <img src={logoTexto} alt="Sublime" className="palavraMarca" />
             <p className="industriaB2B">Indústria B2B</p>
           </div>
         </div>
 
         <div className="meioMarca">
           <img
-            src="/img/frase-login.png"
+            src={fraseLogin}
             alt="Sublime - A receita para uma gestão mais doce"
             className="fraseMarca"
           />
