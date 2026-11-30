@@ -37,15 +37,19 @@ model entradas {
   valor_entrada       Decimal?  @db.Decimal(12, 2)
   obs_entrada         String?   @db.VarChar(255)
   comprovante_entrada String?   @db.VarChar(255)
+  id_pedido_origem    Int?      @unique(map: "uq_entrada_pedido")
+  pedido_origem       pedido?   @relation("PedidoEntradaCaixa", fields: [id_pedido_origem], references: [id_pedido], onDelete: Cascade, onUpdate: Cascade, map: "fk_entrada_pedido")
 }
 
 model evento {
   id_evento          Int                      @id @default(autoincrement())
-  titulo_evento      String?                  @db.VarChar(80)
+  titulo_evento      String?                  @db.VarChar(100)
   data_inicio_evento DateTime?                @db.DateTime(0)
   data_fim_evento    DateTime?                @db.DateTime(0)
   categoria_evento   evento_categoria_evento?
-  descricao_evento   String?                  @db.VarChar(255)
+  descricao_evento   String?                  @db.Text
+  id_pedido_origem Int? @unique(map: "uq_evento_pedido")
+  pedido_origem pedido? @relation(fields: [id_pedido_origem], references: [id_pedido], onDelete: Cascade, onUpdate: Cascade, map: "fk_evento_pedido")
 }
 
 model fabrica {
@@ -137,6 +141,8 @@ model ordens_producao {
   status_ordem         ordens_producao_status_ordem? @default(na_fila)
   prazo_ordem          DateTime                      @db.Date
   data_conclusao_ordem DateTime?                     @db.DateTime(0)
+  nome_cliente_ordem   String?                       @db.VarChar(80)
+  itens_ordem          Json?
 }
 
 
@@ -202,6 +208,8 @@ model saidas {
   tipo_saida        saidas_tipo_saida?
   obs_saida         String?            @db.VarChar(255)
   comprovante_saida String?            @db.VarChar(255)
+  id_pedido_origem  Int?               @unique(map: "uq_saida_pedido")
+  pedido_origem     pedido?            @relation("PedidoSaidaCaixa", fields: [id_pedido_origem], references: [id_pedido], onDelete: Cascade, onUpdate: Cascade, map: "fk_saida_pedido")
 }
 
 model usuario {
@@ -248,6 +256,8 @@ enum ordens_producao_status_ordem {
   na_fila
   em_andamento
   concluida
+  entregue
+  cancelada
 }
 
 enum produtos_categ_produto {
