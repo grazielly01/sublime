@@ -25,14 +25,14 @@ app.get('/', (req, res) => {
   });
 });
 
-app.use('/usuarios', usuarioRoutes);
-app.use('/estoque', estoqueRoutes);
-app.use('/dashboard', dashboardRoutes);
-app.use('/producao', producaoRoutes);
-app.use('/pedidos', pedidoRoutes);
-app.use('/alertas', alertasRoutes);
-app.use('/caixa', caixaRoutes);
-app.use('/visaoGeral', visaoGeralRoutes);
-app.use('/calendario', calendarioRoutes);
-app.use('/produtos', produtoRoutes);
+app.use('/api/usuarios', usuarioRoutes);
+app.use('/api/estoque', estoqueRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/producao', producaoRoutes);
+app.use('/api/pedidos', pedidoRoutes);
+app.use('/api/alertas', alertasRoutes);
+app.use('/api/caixa', caixaRoutes);
+app.use('/api/visaoGeral', visaoGeralRoutes);
+app.use('/api/calendario', calendarioRoutes);
+app.use('/api/produtos', produtoRoutes);
 module.exports = app;

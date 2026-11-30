@@ -1,10 +1,11 @@
 import axios from 'axios';
 
-// No Vercel, usa a URL configurada no ambiente de produção.
-// No desenvolvimento local, usa o backend da própria máquina.
-export const API_URL = (
+const base = (
   import.meta.env.VITE_API_URL || 'http://localhost:3000'
 ).trim().replace(/\/+$/, '');
+
+// Garante que todas as chamadas passem por /api
+export const API_URL = base.endsWith('/api') ? base : `${base}/api`;
 
 const api = axios.create({
   baseURL: API_URL,
