@@ -8,4 +8,4 @@ DATABASE_URL="mysql://usuario:senha@localhost:3306/sublime_db"
 metro.proxy.rlwy.net:43024
 
 
-DATABASE_URL=mysql://root:nyYuqNkYqvbcwnHrphhfRHyDzuHlULpb@metro.proxy.rlwy.net:43024/railway
+DATABASE_URL="mysql://root:nyYuqNkYqvbcwnHrphhfRHyDzuHlULpb@metro.proxy.rlwy.net:43024/railway"
