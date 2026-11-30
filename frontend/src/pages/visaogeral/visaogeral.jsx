@@ -1,3 +1,4 @@
+import { API_URL } from "../../services/api.js";
 import "./visaogeral.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
@@ -25,7 +26,7 @@ function VisaoGeral() {
       if (!componenteAtivo || consultando) return;
       consultando = true;
       try {
-        const api = import.meta.env.VITE_API_URL || "http://localhost:3000";
+        const api = API_URL;
         const resposta = await fetch(`${api}/dashboard/resumo`, { cache: "no-store" });
         if (!resposta.ok) throw new Error("Erro ao buscar os indicadores.");
         const resultado = await resposta.json();

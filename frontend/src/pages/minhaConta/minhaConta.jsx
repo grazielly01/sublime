@@ -5,6 +5,7 @@ import Header from "../../componentes/Header/Header.jsx";
 import Input from "../../componentes/Input/Input.jsx";
 import Button from "../../componentes/Button/Button.jsx";
 import { motion } from "motion/react";
+import { API_URL } from "../../services/api.js";
 
 const STORAGE_FOTO_KEY = "sweet_sunset_minha_conta_foto";
 
@@ -62,7 +63,7 @@ function MinhaConta() {
 
     const salvarUsuario = async () => {
         try {
-            const resposta = await fetch("http://localhost:3000/usuarios", {
+            const resposta = await fetch(`${API_URL}/usuarios`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
