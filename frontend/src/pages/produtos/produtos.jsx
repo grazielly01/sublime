@@ -9,6 +9,18 @@ import Button from "../../componentes/Button/Button.jsx";
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
 
+// Cria uma prévia só enquanto a imagem estiver selecionada no formulário.
+function useImagemTemporaria(arquivo) {
+    const [url, setUrl] = useState(null);
+    useEffect(() => {
+        if (!arquivo) { setUrl(null); return; }
+        const previa = URL.createObjectURL(arquivo);
+        setUrl(previa);
+        return () => URL.revokeObjectURL(previa);
+    }, [arquivo]);
+    return url;
+}
+
 function Produtos() {
     const [produtos, setProdutos] = useState([]);
     const [erro, setErro] = useState("");
@@ -16,6 +28,39 @@ function Produtos() {
     const [filtroCategoria, setFiltroCategoria] = useState("");
     const [salvando, setSalvando] = useState(false);
     const API = "http://localhost:3000/produtos";
+
+    // Guardamos o arquivo original para enviar ao backend, não o endereço temporário.
+    const [imagemNova, setImagemNova] = useState(null);
+    const [imagemEdicao, setImagemEdicao] = useState(null);
+    const previaNova = useImagemTemporaria(imagemNova);
+    const previaEdicao = useImagemTemporaria(imagemEdicao);
+
+    const selecionarImagem = (e, guardarImagem) => {
+        const arquivo = e.target.files?.[0];
+        if (!arquivo) return;
+        if (!["image/jpeg", "image/png"].includes(arquivo.type)) {
+            alert("Selecione uma imagem JPG, JPEG ou PNG.");
+            e.target.value = "";
+            return;
+        }
+        if (!arquivo.size || arquivo.size > 10 * 1024 * 1024) {
+            alert("A imagem deve ter até 10 MB e não pode estar vazia.");
+            e.target.value = "";
+            return;
+        }
+        guardarImagem(arquivo);
+    };
+
+    // Só usamos multipart quando existe uma foto nova. O JSON antigo continua funcionando.
+    const montarRequisicao = (metodo, formulario, arquivo) => {
+        const dados = montarPayload(formulario);
+        if (!arquivo) return {method: metodo, headers: {"Content-Type": "application/json"}, body: JSON.stringify(dados)};
+        const formData = new FormData();
+        formData.append("dados", JSON.stringify(dados));
+        formData.append("imagem", arquivo);
+        // O navegador define o Content-Type e o boundary automaticamente.
+        return {method: metodo, body: formData};
+    };
 
     const moeda = (valor) => valor == null ? "" : Number(valor).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
     const lerMoeda = (valor) => {
@@ -30,7 +75,10 @@ function Produtos() {
         descricao: p.descricao_produto || "", receita: p.receita_produto || "",
         custo: moeda(p.custo_unit_produto), venda: moeda(p.preco_unit_produto),
         margem: p.margem_lucro_produto == null ? "—" : `${Number(p.margem_lucro_produto).toLocaleString("pt-BR", {maximumFractionDigits: 2})}%`,
-        imagem: p.imagem_produto || null
+        // As imagens novas vêm da API; os endereços antigos continuam valendo.
+        imagem: p.imagem_produto === `/produtos/${p.id_produto}/imagem`
+            ? `${API}/${p.id_produto}/imagem?v=${Date.now()}`
+            : p.imagem_produto || null
     });
     const requisicao = async (url, options) => {
         const res = await fetch(url, options);
@@ -85,7 +133,8 @@ function Produtos() {
         if (salvando) return;
         setSalvando(true);
         try {
-            await requisicao(API, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(montarPayload(novoProdutoForm))});
+            await requisicao(API, montarRequisicao("POST", novoProdutoForm, imagemNova));
+            setImagemNova(null);
             setNovoProdutoForm({nome: "", categoria: "Doces finos", descricao: "", receita: "", custo: "", venda: ""});
             setModalNovoProdutoAberto(false);
             await carregarProdutos();
@@ -94,6 +143,7 @@ function Produtos() {
     };
 
     const abrirDetalhesProduto = (produto) => {
+        setImagemEdicao(null);
         setProdutoSelecionado({
             id: produto.id,
             nome: produto.nome,
@@ -112,7 +162,8 @@ function Produtos() {
         if (!produtoSelecionado || salvando) return;
         setSalvando(true);
         try {
-            const dados = await requisicao(`${API}/${produtoSelecionado.id}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(montarPayload(produtoSelecionado))});
+            const dados = await requisicao(`${API}/${produtoSelecionado.id}`, montarRequisicao("PUT", produtoSelecionado, imagemEdicao));
+            setImagemEdicao(null);
             setProdutoSelecionado(formatar(dados.data));
             setEditandoProduto(false);
             await carregarProdutos();
@@ -188,7 +239,7 @@ function Produtos() {
                                 "Outros" ]} />
                         </div>
                         
-                        <div onClick={() => setModalNovoProdutoAberto(true)} className="botaoNovoProduto"> 
+                        <div onClick={() => { setImagemNova(null); setModalNovoProdutoAberto(true); }} className="botaoNovoProduto"> 
                             <Button texto="+ Novo produto" />
                         </div>
                     </div>
@@ -250,7 +301,7 @@ function Produtos() {
                             <button
                                 type="button"
                                 className="botaoFecharModal"
-                                onClick={() => setModalDetalhesAberto(false)}
+                                onClick={() => { setImagemEdicao(null); setModalDetalhesAberto(false); }}
                             >
                                 &times;
                             </button>
@@ -328,8 +379,21 @@ function Produtos() {
                                         <div className="campoDetalheModal campoImagemDetalhesModal">
                                             <label>Registrar imagem (opcional)</label>
                                             
-                                            <div className="imagemProdutoDetalhesModal" style={produtoSelecionado.imagem ? { backgroundImage: `url(${produtoSelecionado.imagem})` } : {}} />
-                                            {editandoProduto && <p>Envio de imagem ainda não integrado.</p>}
+                                            <div className="imagemProdutoDetalhesModal" style={(previaEdicao || produtoSelecionado.imagem) ? { backgroundImage: `url(${previaEdicao || produtoSelecionado.imagem})` } : {}} />
+                                            {editandoProduto && (
+                                                <>
+                                                    {/* O arquivo novo só substitui a foto antiga quando clicar em Salvar. */}
+                                                    <label htmlFor="uploadImagemEdit" className="areaUploadDetalhesEdit">
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                                            <path d="M12 16V4" />
+                                                            <path d="M7 9l5-5 5 5" />
+                                                            <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                                                        </svg>
+                                                        <p className="textoUploadDetalhes">{imagemEdicao ? imagemEdicao.name : "Clique para trocar a imagem"}</p>
+                                                    </label>
+                                                    <input type="file" id="uploadImagemEdit" accept=".jpg,.jpeg,.png" hidden disabled={salvando} onChange={(e) => selecionarImagem(e, setImagemEdicao)} />
+                                                </>
+                                            )}
                                         </div>
 
                                         <div className="colunaValoresDetalhesModal">
@@ -474,7 +538,7 @@ function Produtos() {
                             <button
                                 type="button"
                                 className="botaoFecharModal"
-                                onClick={() => setModalNovoProdutoAberto(false)}
+                                onClick={() => { setImagemNova(null); setModalNovoProdutoAberto(false); }}
                             >
                                 &times;
                             </button>
@@ -558,10 +622,12 @@ function Produtos() {
                                                     <path d="M7 9l5-5 5 5" />
                                                     <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
                                                 </svg>
-                                                <p className="textoUploadModal">Envio de imagem ainda não integrado</p>
-                                                <p className="textoUploadPequenoModal">Disponível em uma etapa posterior</p>
+                                                <p className="textoUploadModal">{imagemNova ? imagemNova.name : "Clique aqui para anexar"}</p>
+                                                <p className="textoUploadPequenoModal">JPG, JPEG ou PNG (máx. 10MB)</p>
                                             </label>
-                                            <input type="file" id="uploadImagemProdutoModal" accept=".jpg,.jpeg,.png" hidden disabled />
+                                            {/* Abre o seletor de arquivos do computador e mostra uma prévia. */}
+                                            <input type="file" id="uploadImagemProdutoModal" accept=".jpg,.jpeg,.png" hidden disabled={salvando} onChange={(e) => selecionarImagem(e, setImagemNova)} />
+                                            {previaNova && <div className="imagemProdutoDetalhesModal" style={{ backgroundImage: `url(${previaNova})` }} />}
                                         </div>
 
                                         <div className="colunaValoresModal">
@@ -599,7 +665,7 @@ function Produtos() {
                                     <button
                                         type="button"
                                         className="botaoContornoModal"
-                                        onClick={() => setModalNovoProdutoAberto(false)}
+                                        onClick={() => { setImagemNova(null); setModalNovoProdutoAberto(false); }}
                                     >
                                         Cancelar
                                     </button>
