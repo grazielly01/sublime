@@ -3,6 +3,10 @@ import Input from "../../componentes/Input/Input.jsx";
 import Button from "../../componentes/Button/Button.jsx";
 import { useNavigate } from "react-router-dom";
 
+import logoIcone from "../../../img/logo-icone.png";
+import logoTexto from "../../../img/logo-texto.png";
+import fraseLogin from "../../../img/frase-login.png";
+
 function Login() {
   const navigate = useNavigate();
 
