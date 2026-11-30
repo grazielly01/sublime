@@ -160,6 +160,9 @@ model pedido {
   descricao_pedido        String?               @db.VarChar(500)
   cliente                 cliente?              @relation(fields: [cliente_pedido], references: [id_cliente], onDelete: Restrict, map: "fk_pedido_cliente")
   pedido_item             pedido_item[]
+  entrada_pedido          entradas?             @relation("PedidoEntradaCaixa")
+  evento_pedido           evento?
+  saida_pedido            saidas?               @relation("PedidoSaidaCaixa")
   comprovante_pedido      Bytes?                @db.LongBlob
   comprovante_tipo_pedido String?               @db.VarChar(50)
 
