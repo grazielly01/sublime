@@ -3,8 +3,7 @@ import "./alertas.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Alert from "../../componentes/Alerts/Alerts.jsx";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+import { API_URL } from "../../services/api.js";
 
 function Alertas() {
   const [alertas, setAlertas] = useState([]);
