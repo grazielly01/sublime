@@ -162,9 +162,6 @@ model pedido {
   pedido_item             pedido_item[]
   comprovante_pedido      Bytes?                @db.LongBlob
   comprovante_tipo_pedido String?               @db.VarChar(50)
-  evento_entrega          evento?
-  entrada_automatica      entradas?             @relation("PedidoEntradaCaixa")
-  saida_automatica        saidas?               @relation("PedidoSaidaCaixa")
 
   @@index([cliente_pedido], map: "fk_pedido_cliente")
 }
@@ -180,7 +177,7 @@ model pedido_item {
   descricao_item      String?   @db.VarChar(255)
   pedido              pedido    @relation(fields: [id_pedido], references: [id_pedido], onDelete: Cascade, map: "fk_item_pedido")
   produtos            produtos? @relation(fields: [id_produto], references: [id_produto], map: "fk_item_produto")
-  custo_unitario_item Decimal? @db.Decimal(12, 2)
+  custo_unitario_item Decimal?  @db.Decimal(12, 2)
 
   @@index([id_pedido], map: "fk_item_pedido")
   @@index([id_produto], map: "fk_item_produto")
@@ -198,7 +195,7 @@ model produtos {
   margem_lucro_produto  Decimal?                @db.Decimal(5, 2)
   custo_unit_produto    Decimal?                @db.Decimal(12, 2)
   imagem_produto        String?                 @db.VarChar(500)
-  arquivo_imagem_produto Bytes? @db.LongBlob
+  arquivo_imagem_produto Bytes?                 @db.LongBlob
   pedido_item           pedido_item[]
 }
 
