@@ -186,6 +186,7 @@ model produtos {
   margem_lucro_produto  Decimal?                @db.Decimal(5, 2)
   custo_unit_produto    Decimal?                @db.Decimal(12, 2)
   imagem_produto        String?                 @db.VarChar(500)
+  arquivo_imagem_produto Bytes? @db.LongBlob
   pedido_item           pedido_item[]
 }
 
