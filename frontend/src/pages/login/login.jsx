@@ -20,16 +20,16 @@ function Login() {
       {/* METADE ESQUERDA: apresentação da marca Sublime */}
       <div className="metadeBonita">
         <div className="topoMarca">
-          <img src="/img/logo-icone.png" alt="Ícone Sublime" className="iconeMarca" />
+          <img src={logoIcone} alt="Ícone Sublime" className="iconeMarca" />
           <div className="textoMarca">
-            <img src="/img/logo-texto.png" alt="Sublime" className="palavraMarca" />
+            <img src={logoTexto} alt="Sublime" className="palavraMarca" />
             <p className="industriaB2B">Indústria B2B</p>
           </div>
         </div>
 
         <div className="meioMarca">
           <img
-            src="/img/frase-login.png"
+            src={fraseLogin}
             alt="Sublime - A receita para uma gestão mais doce"
             className="fraseMarca"
           />
