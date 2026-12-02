@@ -62,7 +62,7 @@ function VisaoGeral() {
   const pedidosAbertos = resumo?.pedidosAbertos ?? indisponivel;
   const itensEmBaixa = resumo?.itensEmBaixa ?? indisponivel;
   const variacao = resumo?.variacaoFaturamento;
-  const variacaoTexto = !resumo ? indisponivel : variacao == null
+  const variacaoTexto = !resumo ? indisponivel : resumo.faturamentoMes == null ? "Indisponível" : variacao == null
     ? "Sem base de comparação"
     : `${variacao > 0 ? "+" : ""}${variacao.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% vs. mês anterior`;
 
@@ -127,27 +127,8 @@ function VisaoGeral() {
   const produtosLucrativos = resumo?.produtosLucrativos || [];
   const mensagemLista = (mensagem) => erroResumo ? "Não foi possível carregar os dados." : !resumo ? "Carregando..." : mensagem;
 
-  const metas = [
-    {
-      titulo: "Zerar todos os pedidos atrasados em 4 dias",
-      descricao:
-        "Zerar os 5 pedidos atrasados: Mousse de limão, Donuts Formigueiro, Bolos de Cenoura e Copos da Felicidade",
-      status: "Aguardando",
-      horario: "15/09 09h",
-    },
-    {
-      titulo: "Planejar produção",
-      descricao: "Planejar produção do mês em até 2 dias",
-      status: "Pronto",
-      horario: "Hoje",
-    },
-    {
-      titulo: "Produzir 200 bolos de cenoura",
-      descricao: "Produzir 200 bolos de cenoura até o final da semana",
-      status: "Em produção",
-      horario: "18/09 13h",
-    },
-  ];
+  // As metas são compartilhadas com o Dashboard pelo banco de dados.
+  const metas = resumo?.metas || [];
 
   const classeStatus = (status) =>
     "status" +
@@ -267,15 +248,16 @@ function VisaoGeral() {
               <h2>Metas</h2>
 
               <ul className="listaMetas">
-                {metas.map((m, i) => (
-                  <li key={i} className="itemMeta">
+                {metas.length === 0 && <li>{mensagemLista("Nenhuma meta cadastrada.")}</li>}
+                {metas.map((m) => (
+                  <li key={m.id} className="itemMeta">
                     <div className="topoItemMeta">
                       <div className="flexRow">
                         <h3>{m.titulo}</h3>
 
                         {m.status && (
                           <span
-                            className={`statusPedido ${classeStatus(m.status)}`}
+                            className={`statusPedido ${classeStatus(m.status === "Em andamento" ? "Em produção" : m.status)}`}
                           >
                             {m.status}
                           </span>
@@ -413,8 +395,9 @@ function VisaoGeral() {
 
             <div className="modalCorpo">
               <ul className="listaMetas">
-                {metas.map((m, i) => (
-                  <li key={i} className="itemMeta">
+                {metas.length === 0 && <li>{mensagemLista("Nenhuma meta cadastrada.")}</li>}
+                {metas.map((m) => (
+                  <li key={m.id} className="itemMeta">
                     <div className="topoItemMeta">
 
                       <div className="flexRow">
@@ -422,7 +405,7 @@ function VisaoGeral() {
 
                         {m.status && (
                           <span
-                            className={`statusPedido ${classeStatus(m.status)}`}
+                            className={`statusPedido ${classeStatus(m.status === "Em andamento" ? "Em produção" : m.status)}`}
                           >
                             {m.status}
                           </span>

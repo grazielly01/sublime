@@ -1,5 +1,6 @@
 // Importa a conexão com o banco de dados
 const prisma = require('../config/database');
+const DashboardService = require('../services/dashboardService');
 
 const statusPedidosAbertos = ['aguardando', 'em_produ__o', 'pronto'];
 const statusOrdensAtivas = ['na_fila', 'em_andamento', 'concluida'];
@@ -136,12 +137,53 @@ function montarRanking(produtos, ordens, pedidos) {
         }));
 }
 
+// Usa a mesma fonte financeira do Dashboard para que os dois faturamentos coincidam.
+async function buscarFaturamento(periodo) {
+    try {
+        const dashboard = await DashboardService.obterDashboard();
+        if (!Array.isArray(dashboard.historicoFinanceiro)) throw new Error('Histórico financeiro indisponível.');
+        const inicio = periodo.inicio.toISOString().slice(0, 10);
+        const anterior = periodo.anterior.toISOString().slice(0, 10);
+        const hoje = periodo.hoje.toISOString().slice(0, 10);
+        const somar = (de, ate, incluirFim) => dashboard.historicoFinanceiro
+            .filter(f => typeof f.data === 'string' && f.data >= de && (incluirFim ? f.data <= ate : f.data < ate))
+            .reduce((total, f) => total + Math.round(Number(f.receita || 0) * 100), 0) / 100;
+        const faturamentoMes = somar(inicio, hoje, true);
+        const faturamentoAnterior = somar(anterior, inicio, false);
+        return { faturamentoMes, variacaoFaturamento: faturamentoAnterior > 0
+            ? (faturamentoMes - faturamentoAnterior) / faturamentoAnterior * 100 : null };
+    } catch (erro) {
+        // Uma falha no Dashboard não impede os demais indicadores da Visão Geral.
+        console.error('Erro ao compartilhar faturamento do Dashboard:', erro);
+        return { faturamentoMes: null, variacaoFaturamento: null };
+    }
+}
+
+// As metas são as mesmas cadastradas no Dashboard; não cria registros fictícios.
+function formatarMeta(meta) {
+    const moeda = meta.tipo_meta === 'moeda';
+    const atual = moeda ? meta.valor_atual_meta : meta.qtde_atual_meta;
+    const objetivo = moeda ? meta.valor_alvo_meta : meta.qtde_meta;
+    const formatar = v => moeda ? Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : Number(v).toLocaleString('pt-BR');
+    const temObjetivo = objetivo != null && Number(objetivo) > 0;
+    const temAtual = atual != null;
+    const status = !temObjetivo || !temAtual ? null : Number(atual) >= Number(objetivo) ? 'Pronto' : Number(atual) > 0 ? 'Em andamento' : 'Aguardando';
+    const progresso = temObjetivo && temAtual ? `${formatar(atual)} de ${formatar(objetivo)} (${Math.round(Number(atual) / Number(objetivo) * 100)}%)` : 'Progresso não informado';
+    return {
+        id: meta.id_meta,
+        titulo: meta.titulo_meta || 'Meta',
+        descricao: meta.descricao_meta ? `${meta.descricao_meta} — ${progresso}` : progresso,
+        status,
+        horario: meta.prazo_meta ? meta.prazo_meta.toISOString().slice(0, 10).split('-').reverse().join('/') : 'Sem prazo definido'
+    };
+}
+
 // Busca os totais que aparecem nos cards da Visão Geral.
 async function obterResumoKpis(req, res) {
     try {
         const periodo = periodosDoMes();
         // Seleciona só o que a página usa; não carrega imagens ou comprovantes.
-        const [insumos, pedidos, ordens, produtos, caixaAtual, caixaAnterior] = await Promise.all([
+        const [insumos, pedidos, ordens, produtos, financeiro, metas] = await Promise.all([
             prisma.insumos.findMany({ select: { qtde_em_estoque_insumo: true, qtde_minima_insumo: true } }),
             prisma.pedido.findMany({
                 orderBy: { id_pedido: 'desc' },
@@ -163,15 +205,11 @@ async function obterResumoKpis(req, res) {
             prisma.produtos.findMany({ select: {
                 id_produto: true, nome_produto: true, margem_lucro_produto: true
             } }),
-            prisma.entradas.aggregate({ where: { data_entrada: { gte: periodo.inicio, lt: periodo.fim } }, _sum: { valor_entrada: true } }),
-            prisma.entradas.aggregate({ where: { data_entrada: { gte: periodo.anterior, lt: periodo.inicio } }, _sum: { valor_entrada: true } })
+            buscarFaturamento(periodo),
+            prisma.meta.findMany({ orderBy: { id_meta: 'asc' } })
         ]);
 
-        const faturamentoMes = Number(caixaAtual._sum.valor_entrada ?? 0);
-        const faturamentoAnterior = Number(caixaAnterior._sum.valor_entrada ?? 0);
-        const variacaoFaturamento = faturamentoAnterior > 0
-            ? ((faturamentoMes - faturamentoAnterior) / faturamentoAnterior) * 100
-            : null;
+        const { faturamentoMes, variacaoFaturamento } = financeiro;
         const abertos = pedidos.filter(p => statusPedidosAbertos.includes(p.status_pedido));
         const itensEmBaixa = insumos.filter(insumo =>
             Number(insumo.qtde_em_estoque_insumo || 0) <= Number(insumo.qtde_minima_insumo || 0)
@@ -186,7 +224,8 @@ async function obterResumoKpis(req, res) {
             variacaoFaturamento,
             producaoEmAndamento: ordens.filter(o => statusOrdensAtivas.includes(o.status_ordem)).length,
             pedidosRecentes: pedidos.map(formatarPedido),
-            produtosLucrativos: montarRanking(produtos, ordens, pedidos)
+            produtosLucrativos: montarRanking(produtos, ordens, pedidos),
+            metas: metas.map(formatarMeta)
         } });
     } catch (erro) {
         console.error('Erro ao buscar indicadores da Visão Geral:', erro);
