@@ -346,24 +346,71 @@ function calcularMedia(historico, campo) {
   ) / historico.length;
 }
 
-function calcularResumoFinanceiro(atual, anterior) {
+function calcularCrescimentoUniversal(
+  atual,
+  anterior,
+  periodo = "30d",
+  inicioCustom = "",
+  fimCustom = ""
+) {
+  const lucroAtual = somar(atual, "lucro");
+  const lucroAnterior = somar(anterior, "lucro");
+
+  // 1. Comparação oficial: período atual vs. período anterior equivalente
+  if (anterior && anterior.length > 0 && lucroAnterior !== 0) {
+    return calcularVariacao(lucroAtual, lucroAnterior);
+  }
+
+  // 2. Fallback para base recente: divide a janela de datas do filtro ao meio
+  if (periodo === "personalizado" && (!inicioCustom || !fimCustom)) {
+    return { texto: "—", status: "neutro" };
+  }
+
+  const intervalo = obterIntervalo(periodo, inicioCustom, fimCustom);
+  const meioMs = (intervalo.inicio.getTime() + intervalo.fim.getTime()) / 2;
+
+  const primeiraMetade = (atual || []).filter(
+    (item) => obterDataLocal(item.data).getTime() <= meioMs
+  );
+  const segundaMetade = (atual || []).filter(
+    (item) => obterDataLocal(item.data).getTime() > meioMs
+  );
+
+  const lucro1 = somar(primeiraMetade, "lucro");
+  const lucro2 = somar(segundaMetade, "lucro");
+
+  if (lucro1 === 0) {
+    return { texto: "—", status: "neutro" };
+  }
+
+  return calcularVariacao(lucro2, lucro1);
+}
+
+function calcularResumoFinanceiro(
+  atual,
+  anterior,
+  periodo = "30d",
+  inicioCustom = "",
+  fimCustom = ""
+) {
   const receita = somar(atual, "receita");
   const perdas = somar(atual, "perdas");
   const lucro = somar(atual, "lucro");
-  const valorEmAberto = somar(atual, "valorEmAberto");
 
   const receitaAnterior = somar(anterior, "receita");
   const perdasAnterior = somar(anterior, "perdas");
   const lucroAnterior = somar(anterior, "lucro");
-  const abertoAnterior = somar(anterior, "valorEmAberto");
 
-  const inadimplencia = receita > 0
-    ? (valorEmAberto / receita) * 100
-    : 0;
+  const crescimento = calcularCrescimentoUniversal(
+    atual,
+    anterior,
+    periodo,
+    inicioCustom,
+    fimCustom
+  );
 
-  const inadimplenciaAnterior = receitaAnterior > 0
-    ? (abertoAnterior / receitaAnterior) * 100
-    : 0;
+  const tituloCrescimento =
+    periodo === "30d" ? "Crescimento mensal" : "Crescimento do período";
 
   return [
     {
@@ -385,9 +432,12 @@ function calcularResumoFinanceiro(atual, anterior) {
       icone: "R$",
     },
     {
-      titulo: "Inadimplência",
-      valor: "—",
-      variacao: { texto: "—", status: "neutro" },
+      titulo: tituloCrescimento,
+      valor: crescimento.texto,
+      variacao: {
+        texto: "vs. anterior",
+        status: crescimento.status,
+      },
       icone: "%",
     },
   ];
@@ -401,6 +451,7 @@ function calcularProducao(historico) {
       desempenho: 0,
       qualidade: 0,
       quantidade: 0,
+      perdasUnidades: 0,
     };
   }
 
@@ -410,6 +461,7 @@ function calcularProducao(historico) {
     desempenho: Math.round(calcularMedia(historico, "desempenho")),
     qualidade: Math.round(calcularMedia(historico, "qualidade")),
     quantidade: somar(historico, "quantidade"),
+    perdasUnidades: somar(historico, "perdasUnidades"),
   };
 }
 
@@ -569,7 +621,7 @@ function calcularTopClientes(historico, clientesOriginais) {
   });
 }
 
-function calcularIndicadores(financeiro, comercial, producao) {
+function calcularIndicadores(financeiro, comercial, producao, prazoMedioGeral = 0) {
   const receita = somar(financeiro, "receita");
   const lucro = somar(financeiro, "lucro");
   const perdas = somar(financeiro, "perdas");
@@ -582,15 +634,47 @@ function calcularIndicadores(financeiro, comercial, producao) {
   }, 0);
 
   const margem = receita > 0 ? (lucro / receita) * 100 : 0;
-  const percentualPerdas = receita > 0 ? (perdas / receita) * 100 : 0;
-  const faturamentoPedidos = (comercial || []).reduce((total, dia) => total + (dia.vendasClientes || []).reduce((soma, item) => soma + (Number(item.faturamento) || 0), 0), 0);
+
+  const percentualPerdasFinanceiro = receita > 0 ? (perdas / receita) * 100 : 0;
+  const totalProduzidoBruto = producao.quantidade + (producao.perdasUnidades || 0);
+  const percentualPerdasProducao =
+    totalProduzidoBruto > 0 && (producao.perdasUnidades || 0) > 0
+      ? (producao.perdasUnidades / totalProduzidoBruto) * 100
+      : percentualPerdasFinanceiro;
+
+  const faturamentoPedidos = (comercial || []).reduce(
+    (total, dia) =>
+      total +
+      (dia.vendasClientes || []).reduce(
+        (soma, item) => soma + (Number(item.faturamento) || 0),
+        0
+      ),
+    0
+  );
   const ticketMedio = pedidos > 0 ? faturamentoPedidos / pedidos : 0;
+
+  const prazosPeriodo = (comercial || []).flatMap((dia) =>
+    Array.isArray(dia.prazosEntrega) ? dia.prazosEntrega.map(Number) : []
+  );
+
+  const prazoMedioDias =
+    prazosPeriodo.length > 0
+      ? prazosPeriodo.reduce((s, d) => s + d, 0) / prazosPeriodo.length
+      : Number(prazoMedioGeral || 0);
+
+  const textoPrazo =
+    prazoMedioDias > 0
+      ? `${prazoMedioDias.toFixed(1).replace(".", ",")} ${prazoMedioDias === 1 ? "dia" : "dias"}`
+      : "—";
 
   return [
     { titulo: "Margem média", valor: `${margem.toFixed(1).replace(".", ",")}%` },
     { titulo: "Ticket médio B2B", valor: formatarMoeda(ticketMedio) },
-    { titulo: "Perdas de produção", valor: "—" },
-    { titulo: "Prazo médio entrega", valor: "2,4 dias" },
+    {
+      titulo: "Perdas de produção",
+      valor: `${percentualPerdasProducao.toFixed(1).replace(".", ",")}%`,
+    },
+    { titulo: "Prazo médio entrega", valor: textoPrazo },
     { titulo: "Produção do período", valor: `${producao.quantidade.toLocaleString("pt-BR")} un.` },
   ];
 }
@@ -1650,7 +1734,13 @@ function Dashboard() {
     dataFim
   );
 
-  const kpis = calcularResumoFinanceiro(financeiroPeriodo, financeiroAnterior);
+  const kpis = calcularResumoFinanceiro(
+    financeiroPeriodo,
+    financeiroAnterior,
+    periodoSelecionado,
+    dataInicio,
+    dataFim
+  );
 
   // GRÁFICO 1: Faturamento vs. Lucro líquido (escala dinâmica real)
   const faturamentoLucro = agruparHistorico(
@@ -1723,7 +1813,8 @@ function Dashboard() {
   const indicadores = calcularIndicadores(
     financeiroPeriodo,
     comercialPeriodo,
-    producao
+    producao,
+    dadosDashboard?.prazoMedioGeral || 0
   );
 
   const produtoDestaque = produtos[0] || null;
@@ -1777,6 +1868,13 @@ function Dashboard() {
     sugestaoEstoque,
     recomendacaoFornecedor,
   };
+
+  const oeeBadge =
+    producao.oee >= 85
+      ? { classe: "badgeSucesso", texto: "Classe Mundial" }
+      : producao.oee >= 60
+        ? { classe: "badgeAtencao", texto: "Regular" }
+        : { classe: "badgeUrgente", texto: "Atenção" };
 
   if (carregando) {
     return (
@@ -1895,7 +1993,7 @@ function Dashboard() {
                   <div className="topoKpiDashboard">
                     <span className="iconeKpiDashboard">{k.icone}</span>
                     <span className={`badgeKpiDashboard ${k.variacao.status}`}>
-                      ↗ {k.variacao.texto}
+                      {k.variacao.status === "negativo" ? "↘" : "↗"} {k.variacao.texto}
                     </span>
                   </div>
                   <p className="tituloKpiDashboard">{k.titulo}</p>
@@ -2113,9 +2211,18 @@ function Dashboard() {
 
             <div className="gridProducaoDashboard">
               <div className="cardDashboard oeeDashboard">
-                <h3>Eficiência industrial (OEE)</h3>
+                <div className="cabecalhoCardDashboard">
+                  <h3>Eficiência industrial (OEE)</h3>
+                  <span className={oeeBadge.classe}>{oeeBadge.texto}</span>
+                </div>
 
-                <div className="circuloOee">
+                <div
+                  className="circuloOee"
+                  style={{
+                    background: `conic-gradient(#8E1027 ${Math.min(100, Math.max(0, producao.oee)) * 3.6}deg, #EDE4E2 0deg)`,
+                    border: "none",
+                  }}
+                >
                   <div>
                     <strong>{producao.oee}%</strong>
                     <span>OEE</span>

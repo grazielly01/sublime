@@ -14,7 +14,7 @@ function diario(mapa, data, padrao) {
   return mapa.get(data);
 }
 function financeiro() { return { receita: 0, custo: 0, lucro: 0, perdas: 0, valorEmAberto: 0 }; }
-function comercial() { return { vendasProdutos: [], vendasClientes: [] }; }
+function comercial() { return { vendasProdutos: [], vendasClientes: [], prazosEntrega: [] }; }
 function acumular(lista, chave, valor, campos) {
   let item = lista.find(i => i[chave] === valor);
   if (!item) { item = { [chave]: valor, ...campos }; lista.push(item); }
@@ -33,6 +33,14 @@ function resumoItens(p) {
   return p.pedido_item.length ? p.pedido_item.map(i => `${i.quantidade_item} x ${i.nome_produto_item}`).join('; ') : p.nome_produto_pedido || p.descricao_pedido || 'Pedido';
 }
 
+function calcularDiasEntrega(inicio, fim) {
+  const d1 = dia(inicio);
+  const d2 = dia(fim);
+  if (!d1 || !d2) return null;
+  const diff = (Date.parse(d2) - Date.parse(d1)) / 86400000;
+  return Number.isFinite(diff) ? Math.max(0, diff) : null;
+}
+
 // Só seleciona as colunas usadas pelo Dashboard. Fotos e comprovantes não viajam nesta consulta.
 async function obterDashboard() {
   const [pedidos, insumos, produtos, clientes, ordens, entradas, saidas, metas, fornecedores] = await Promise.all([
@@ -45,7 +53,7 @@ async function obterDashboard() {
     prisma.insumos.findMany({ select: { idInsumo: true, nome_insumo: true, qtde_em_estoque_insumo: true, qtde_minima_insumo: true, data_validade_insumo: true, lote_insumo: true, unidade_medida_insumo: true } }),
     prisma.produtos.findMany({ select: { id_produto: true, nome_produto: true, qtde_produto: true, categ_produto: true } }),
     prisma.cliente.findMany({ select: { id_cliente: true, nome_cliente: true, status_cliente: true } }),
-    prisma.ordens_producao.findMany({ select: { id_ordem: true, status_ordem: true, quantidade_feita: true, data_conclusao_ordem: true } }),
+    prisma.ordens_producao.findMany(),
     prisma.entradas.findMany({ select: { data_entrada: true, valor_entrada: true, id_pedido_origem: true } }),
     prisma.saidas.findMany({ select: { data_saida: true, valor_saida: true, id_pedido_origem: true } }),
     prisma.meta.findMany({ orderBy: { id_meta: 'asc' } }),
@@ -72,12 +80,10 @@ async function obterDashboard() {
       if (!datasCaixa.has(id)) datasCaixa.set(id, data);
       const p = porPedido.get(id);
       if (p?.status_pedido === 'entregue' && p.vlr_total_pedido != null && p.pedido_item.length && p.pedido_item.every(i => i.custo_unitario_item != null && i.quantidade_item > 0)) {
-        // O vínculo é único em cada tabela e o service do caixa mantém só um deles.
         if (registrados.has(id)) return;
         registrados.add(id);
         const venda = centavos(p.vlr_total_pedido);
         const custo = p.pedido_item.reduce((s, i) => s + centavos(i.custo_unitario_item) * i.quantidade_item, 0);
-        // Se o vínculo estiver incoerente, preserva o movimento realmente registrado.
         if (venda - custo === (entrada ? valor : -valor)) {
           f.receita += venda; f.custo += custo; f.lucro += venda - custo;
           f.perdas += Math.max(0, custo - venda);
@@ -85,20 +91,29 @@ async function obterDashboard() {
         }
       }
     }
-    // Movimentos manuais e registros antigos sem composição financeira completa.
     if (entrada) { f.receita += valor; f.lucro += valor; }
     else { f.custo += valor; f.lucro -= valor; if (id != null) f.perdas += valor; }
   }
   entradas.forEach(i => lancamento(i, true));
   saidas.forEach(i => lancamento(i, false));
 
-  // Vendas efetivadas: apenas pedidos entregues. Para os antigos sem data real
-  // do lançamento, a data de solicitação é a referência histórica disponível.
+  // Vendas efetivadas: apenas pedidos entregues.
+  const todosPrazosEntrega = [];
   for (const p of pedidos) {
     if (p.status_pedido !== 'entregue') continue;
     const data = datasCaixa.get(p.id_pedido) || dia(p.data_solicitacao_pedido);
     if (!data) continue;
     const c = diario(mapaComercial, data, comercial);
+
+    const diasEntrega = calcularDiasEntrega(
+      p.data_solicitacao_pedido,
+      p.data_entrega_pedido || p.prazo_pedido || data
+    );
+    if (diasEntrega !== null) {
+      c.prazosEntrega.push(diasEntrega);
+      todosPrazosEntrega.push(diasEntrega);
+    }
+
     const nome = p.cliente?.nome_cliente || 'Cliente não informado';
     acumular(c.vendasClientes, 'cliente', nome, { pedidos: 1, faturamento: reais(centavos(p.vlr_total_pedido)) });
     for (const i of p.pedido_item) {
@@ -107,12 +122,52 @@ async function obterDashboard() {
       acumular(c.vendasProdutos, 'produto', i.nome_produto_item, { quantidade: num(i.quantidade_item), faturamento: reais(valor), categoria: produto?.categ_produto || null });
     }
   }
-  // Volume real: usa a data de conclusão, nunca o prazo previsto como produção feita.
+
+  // Produção e OEE real por data de conclusão/operação
+  const ordensPorData = new Map();
   for (const o of ordens) {
-    const data = dia(o.data_conclusao_ordem);
-    if (!data || !num(o.quantidade_feita)) continue;
-    diario(mapaProducao, data, () => ({ quantidade: 0, oee: 0, disponibilidade: 0, desempenho: 0, qualidade: 0 })).quantidade += num(o.quantidade_feita);
+    const data = dia(o.data_conclusao_ordem || o.data_criacao_ordem || o.prazo_ordem);
+    if (!data) continue;
+    if (!ordensPorData.has(data)) ordensPorData.set(data, []);
+    ordensPorData.get(data).push(o);
   }
+
+  for (const [data, lista] of ordensPorData.entries()) {
+    const concluidas = lista.filter(o => o.status_ordem === 'concluida' || num(o.quantidade_feita) > 0);
+    const totalFeito = concluidas.reduce((s, o) => s + num(o.quantidade_feita), 0);
+    if (!totalFeito && concluidas.length === 0) continue;
+
+    const totalPlanejado = concluidas.reduce(
+      (s, o) => s + num(o.quantidade_planejada ?? o.qtde_ordem ?? o.quantidade_ordem ?? o.quantidade_feita),
+      0
+    );
+    const totalPerdas = concluidas.reduce(
+      (s, o) => s + num(o.quantidade_perda ?? o.perdas_ordem ?? o.refugo ?? 0),
+      0
+    );
+
+    const disponibilidade = lista.length > 0 ? Math.round((concluidas.length / lista.length) * 100) : 0;
+    const desempenho = totalPlanejado > 0 ? Math.min(100, Math.round((totalFeito / totalPlanejado) * 100)) : (totalFeito > 0 ? 100 : 0);
+    const qualidade = totalFeito > 0 ? Math.max(0, Math.round(((totalFeito - totalPerdas) / totalFeito) * 100)) : 0;
+    const oee = Math.round((disponibilidade / 100) * (desempenho / 100) * (qualidade / 100) * 100);
+
+    const prod = diario(mapaProducao, data, () => ({
+      quantidade: 0,
+      oee: 0,
+      disponibilidade: 0,
+      desempenho: 0,
+      qualidade: 0,
+      perdasUnidades: 0,
+    }));
+
+    prod.quantidade = totalFeito;
+    prod.disponibilidade = disponibilidade;
+    prod.desempenho = desempenho;
+    prod.qualidade = qualidade;
+    prod.oee = oee;
+    prod.perdasUnidades = totalPerdas;
+  }
+
   const historicoFinanceiro = ordenar(mapaFinanceiro).map(f => ({ ...f, receita: reais(f.receita), custo: reais(f.custo), lucro: reais(f.lucro), perdas: reais(f.perdas) }));
   const historicoComercial = ordenar(mapaComercial);
   const historicoProducao = ordenar(mapaProducao);
@@ -135,6 +190,12 @@ async function obterDashboard() {
     const dias = Math.round((Date.parse(dia(i.data_validade_insumo)) - Date.parse(hoje)) / 86400000);
     return { id: i.idInsumo, codigo: i.lote_insumo ? '#' + i.lote_insumo.replace(/^#/, '') : '—', produto: i.nome_insumo || 'Insumo', qtd: `${num(i.qtde_em_estoque_insumo)} ${i.unidade_medida_insumo || 'un'}`, vence: dias < 0 ? `Vencido (${Math.abs(dias)}d)` : dias === 0 ? 'Vence hoje' : `${dias} dias`, badgeClass: dias <= 7 ? 'badgeUrgente' : dias <= 15 ? 'badgeAtencao' : 'badgeSucesso' };
   });
+
+  const mediaCampo = (lista, campo) => lista.length ? Math.round(lista.reduce((s, i) => s + num(i[campo]), 0) / lista.length) : 0;
+  const prazoMedioGeral = todosPrazosEntrega.length
+    ? Number((todosPrazosEntrega.reduce((s, d) => s + d, 0) / todosPrazosEntrega.length).toFixed(1))
+    : 0;
+
   return {
     resumo: [
       { titulo: 'Estoque', valor: baixas.length ? 'Atenção' : 'OK', status: baixas.length ? 'atencao' : 'ok' },
@@ -149,9 +210,15 @@ async function obterDashboard() {
       { titulo: 'Pedidos cadastrados', valor: String(pedidos.length), variacao: '', status: 'positivo' }
     ],
     historicoFinanceiro, historicoProducao, historicoComercial,
+    prazoMedioGeral,
     receita: [], fluxoSemana: [],
     metas: formatarMetas(metas),
-    producao: { oee: 0, disponibilidade: 0, desempenho: 0, qualidade: 0 },
+    producao: {
+      oee: mediaCampo(historicoProducao, 'oee'),
+      disponibilidade: mediaCampo(historicoProducao, 'disponibilidade'),
+      desempenho: mediaCampo(historicoProducao, 'desempenho'),
+      qualidade: mediaCampo(historicoProducao, 'qualidade'),
+    },
     produtos: produtos.slice().sort((a,b) => num(b.qtde_produto) - num(a.qtde_produto)).slice(0,5).map(p => ({ nome: p.nome_produto, quantidade: num(p.qtde_produto), percentual: 0 })),
     lotes, clientes: clientesFormatados, entregas,
     alertas: baixas.map(i => ({ id: i.idInsumo, tipo: 'Estoque', mensagem: `${i.nome_insumo} abaixo do mínimo`, nivel: 'alta' })),
@@ -181,7 +248,6 @@ async function atualizarMetas(metas) {
     })) });
     return null;
   });
-  // O controller existente espera dados.metas. Não depende de outras consultas do dashboard.
   return { metas: formatarMetas(await prisma.meta.findMany({ orderBy: { id_meta: 'asc' } })) };
 }
 module.exports = { obterDashboard, atualizarMetas };
