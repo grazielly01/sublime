@@ -1,10 +1,10 @@
-import { API_URL } from "./api.js";
+import { fetchAutenticado, API_URL } from "./api.js";
 
 const API_DASHBOARD = `${API_URL}/dashboard`;
 
 // Busca os dados do Dashboard no backend.
 export async function buscarDashboard() {
-  const resposta = await fetch(API_DASHBOARD, {
+  const resposta = await fetchAutenticado(API_DASHBOARD, {
     cache: "no-store"
   });
 
@@ -13,6 +13,7 @@ export async function buscarDashboard() {
   if (!resposta.ok || !resultado?.sucesso) {
     throw new Error(
       resultado?.mensagem ||
+      resultado?.error ||
       `Não foi possível carregar o Dashboard. HTTP ${resposta.status}`
     );
   }
@@ -22,7 +23,7 @@ export async function buscarDashboard() {
 
 // Salva as alterações realizadas nas metas.
 export async function salvarMetas(metas) {
-  const resposta = await fetch(`${API_DASHBOARD}/metas`, {
+  const resposta = await fetchAutenticado(`${API_DASHBOARD}/metas`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json"
@@ -35,6 +36,7 @@ export async function salvarMetas(metas) {
   if (!resposta.ok || !resultado?.sucesso) {
     throw new Error(
       resultado?.mensagem ||
+      resultado?.error ||
       `Não foi possível atualizar as metas. HTTP ${resposta.status}`
     );
   }

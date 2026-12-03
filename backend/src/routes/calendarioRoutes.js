@@ -1,7 +1,10 @@
 const { Router } = require('express');
-const calendarioController = require('../controllers/calendarioController'); 
+const calendarioController = require('../controllers/calendarioController');
+const { autenticar } = require('../middlewares/autenticacaoMiddleware');
 
 const router = Router();
+
+router.use(autenticar);
 
 router.get('/', calendarioController.listar);
 router.post('/', calendarioController.criar);

@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import "./equipeConfig.css";
+import { requisicaoJson } from "../../services/api.js";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
@@ -22,46 +23,16 @@ function EquipeConfig() {
   });
 
   // Lista completa com todos os colaboradores originais
-  const [colaboradores] = useState([
-    {
-      nome: "João Carvalho Moraes",
-      cargo: "Gerente de produção",
-      salario: "R$ 5.500,00",
-      horario: "Seg à Sex: 7:00 - 16:00",
-    },
-    {
-      nome: "Amanda Ferreira Fenix",
-      cargo: "Auxiliar de limpeza",
-      salario: "R$ 2.800,00",
-      horario: "Seg à Sex: 7:00 - 16:00",
-    },
-    {
-      nome: "Sebastião Pinheiro Santos",
-      cargo: "Confeiteiro",
-      salario: "R$ 4.700,00",
-      horario: "Seg à Sex: 7:00 - 13:00",
-    },
-    {
-      nome: "Lívia Stenberg Amorim",
-      cargo: "Gerente de estoque",
-      salario: "R$ 6.300,00",
-      horario: "Seg à Sex: 7:00 - 14:00",
-    },
-    {
-      nome: "Pedro da Silva Guimarães",
-      cargo: "Gerente de pedidos",
-      salario: "R$ 5.700,00",
-      horario: "Seg à Sex: 7:00 - 15:00",
-    },
-  ]);
+  const [colaboradores, setColaboradores] = useState([]);
+  useEffect(() => {
+    if (!modalColaboradoresAberto) return;
+    let ativo = true;
+    requisicaoJson('/auth/funcionarios').then(dados => { if (ativo) setColaboradores(dados.data); }).catch(e => { if (ativo) alert(e.message); });
+    return () => { ativo = false; };
+  }, [modalColaboradoresAberto]);
 
   // Lista de cargos para o modal interativo
-  const [cargos, setCargos] = useState([
-    { id: 1, nome: "Gerente de Produção", descricao: "Acesso total à produção e estoque", permissoes: { producao: true, estoque: true, financeiro: false, pedidos: true, configuracoes: false } },
-    { id: 2, nome: "Confeiteiro", descricao: "Acesso a receitas e pedidos", permissoes: { producao: true, estoque: false, financeiro: false, pedidos: true, configuracoes: false } },
-    { id: 3, nome: "Auxiliar de Limpeza", descricao: "Acesso restrito", permissoes: { producao: false, estoque: false, financeiro: false, pedidos: false, configuracoes: false } },
-    { id: 4, nome: "Gerente de Estoque", descricao: "Controle total de insumos e armazém", permissoes: { producao: false, estoque: true, financeiro: false, pedidos: false, configuracoes: false } },
-  ]);
+  const [cargos, setCargos] = useState([]);
 
   const abrirEdicaoCargo = (cargoObj) => {
     setCargoEditando(cargoObj);
@@ -78,7 +49,7 @@ function EquipeConfig() {
       <Sidebar paginaAtiva="Configurações" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <main className="conteudoEquipeConfig">
           <div className="topoEquipeConfig">
@@ -138,7 +109,7 @@ function EquipeConfig() {
                 <button
                   type="button"
                   className="botaoRegistrarColaborador"
-                  onClick={() => navigate("/registrarconfig")}
+                  onClick={() => navigate("/configuracoes")}
                   style={{ padding: "10px 20px", fontSize: "14px" }}
                 >
                   + Registrar colaborador
@@ -213,7 +184,7 @@ function EquipeConfig() {
               {!cargoEditando ? (
                 <>
                   <p style={{ color: "#7A6E6C", fontSize: "15px" }}>
-                    Selecione um cargo abaixo para ajustar interativamente as permissões de acesso ao sistema:
+                    As permissões individuais por cargo ainda não estão implementadas. Os usuários compartilham os dados da própria fábrica.
                   </p>
                   
                   <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxHeight: "380px", overflowY: "auto" }}>

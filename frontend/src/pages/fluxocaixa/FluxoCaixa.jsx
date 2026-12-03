@@ -1,4 +1,4 @@
-import { API_URL } from "../../services/api.js";
+import { requisicaoJson } from "../../services/api.js";
 import "./fluxocaixa.css";
 import "./fluxocaixaMovimentacao.css";
 import "./fluxocaixadespesa.css";
@@ -8,99 +8,6 @@ import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
-
-const API_CAIXA = `${API_URL}/caixa`;
-const STORAGE_KEY = "sublime_fluxo_caixa";
-const STORAGE_EDICOES_CAIXA = "sublime_edicoes_caixa";
-const STORAGE_DESPESAS_FIXAS_VARIAVEIS = "sublime_despesas_fixas_variaveis";
-
-const DESPESAS_FIXAS_PADRAO = [
-  { nome: "Aluguel", valor: 3500 },
-  { nome: "Salários", valor: 5000 },
-  { nome: "Internet", valor: 200 },
-  { nome: "Sistema/assinaturas", valor: 300 },
-  { nome: "Energia base", valor: 800 },
-  { nome: "Manutenção", valor: 300 },
-];
-
-const DESPESAS_VARIAVEIS_PADRAO = [
-  { nome: "Matéria-prima", valor: 3500 },
-  { nome: "Embalagens", valor: 5000 },
-  { nome: "Fretes", valor: 200 },
-  { nome: "Taxas de entrega", valor: 300 },
-  { nome: "Horas extras", valor: 800 },
-  { nome: "Produção extra", valor: 300 },
-];
-
-function lerDespesasFixasVariaveis() {
-  try {
-    const salvo = JSON.parse(localStorage.getItem(STORAGE_DESPESAS_FIXAS_VARIAVEIS) || "null");
-    if (
-      salvo &&
-      Array.isArray(salvo.fixas) &&
-      Array.isArray(salvo.variaveis)
-    ) {
-      return {
-        fixas: salvo.fixas.map((item, idx) => ({
-          nome: item.nome ?? DESPESAS_FIXAS_PADRAO[idx]?.nome ?? `Item ${idx + 1}`,
-          valor: Number(item.valor) || 0,
-        })),
-        variaveis: salvo.variaveis.map((item, idx) => ({
-          nome: item.nome ?? DESPESAS_VARIAVEIS_PADRAO[idx]?.nome ?? `Item ${idx + 1}`,
-          valor: Number(item.valor) || 0,
-        })),
-      };
-    }
-  } catch {
-    // Fallback para valores padrão
-  }
-
-  return {
-    fixas: DESPESAS_FIXAS_PADRAO,
-    variaveis: DESPESAS_VARIAVEIS_PADRAO,
-  };
-}
-
-function salvarDespesasFixasVariaveis(fixas, variaveis) {
-  localStorage.setItem(
-    STORAGE_DESPESAS_FIXAS_VARIAVEIS,
-    JSON.stringify({ fixas, variaveis })
-  );
-}
-
-function lerLocal() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function salvarLocal(lista) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
-}
-
-function lerEdicoesCaixa() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_EDICOES_CAIXA) || "{}");
-  } catch {
-    return {};
-  }
-}
-
-function salvarEdicaoCaixa(id, dados) {
-  if (!id) return;
-  const atuais = lerEdicoesCaixa();
-  atuais[String(id)] = { ...atuais[String(id)], ...dados, id };
-  localStorage.setItem(STORAGE_EDICOES_CAIXA, JSON.stringify(atuais));
-}
-
-function removerEdicaoCaixa(id) {
-  if (!id) return;
-  const atuais = lerEdicoesCaixa();
-  delete atuais[String(id)];
-  localStorage.setItem(STORAGE_EDICOES_CAIXA, JSON.stringify(atuais));
-}
 
 function parseValorMoeda(valor) {
   if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
@@ -136,121 +43,21 @@ function formatarDataParaBr(dataIso) {
 }
 
 async function cadastrarTransacao(dados) {
-  try {
-    const response = await fetch(API_CAIXA, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(dados),
-    });
-    const texto = await response.text();
-    const resultado = texto ? JSON.parse(texto) : {};
-    if (!response.ok) {
-      throw new Error(resultado.error || "Erro na API");
-    }
-    return resultado;
-  } catch {
-    const nova = { ...dados, id: dados.id ?? Date.now() };
-    const atuais = lerLocal();
-    salvarLocal([nova, ...atuais]);
-    return nova;
-  }
+  return requisicaoJson('/caixa', 'POST', dados);
 }
 
 async function atualizarTransacao(id, dados) {
-  salvarEdicaoCaixa(id, dados);
-  try {
-    const response = await fetch(`${API_CAIXA}/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(dados),
-    });
-    const texto = await response.text();
-    const resultado = texto ? JSON.parse(texto) : {};
-    if (!response.ok) {
-      throw new Error(resultado.error || "Erro ao atualizar na API");
-    }
-    const locais = lerLocal();
-    if (locais.some((item) => String(item.id) === String(id))) {
-      salvarLocal(
-        locais.map((item) =>
-          String(item.id) === String(id) ? { ...item, ...dados, id } : item
-        )
-      );
-    }
-    return { ...dados, ...resultado, id };
-  } catch {
-    const locais = lerLocal();
-    const existeLocal = locais.some((item) => String(item.id) === String(id));
-    const atualizada = { ...dados, id };
-    const novaLista = existeLocal
-      ? locais.map((item) => (String(item.id) === String(id) ? { ...item, ...atualizada } : item))
-      : [atualizada, ...locais];
-    salvarLocal(novaLista);
-    return atualizada;
-  }
+  return requisicaoJson(`/caixa/${encodeURIComponent(id)}`, 'PUT', dados);
 }
 
 async function listarTransacoes() {
-  const locais = lerLocal();
-  const edicoes = lerEdicoesCaixa();
-
-  const aplicarEdicao = (item) => {
-    if (!item?.id || item.automatico || item.pedidoId != null) return item;
-    const override = edicoes[String(item.id)];
-    return override ? { ...item, ...override } : item;
-  };
-
-  try {
-    const response = await fetch(API_CAIXA, {
-      headers: { Accept: "application/json" },
-    });
-    const texto = await response.text();
-
-    if (!response.ok) {
-      throw new Error(`Erro ${response.status} ao carregar transações`);
-    }
-
-    const resultado = texto ? JSON.parse(texto) : [];
-    const apiLista = (Array.isArray(resultado) ? resultado : resultado.data || []).map(aplicarEdicao);
-    const idsApi = new Set(apiLista.map((i) => String(i.id)));
-    const apenasLocais = locais
-      .filter((i) => !idsApi.has(String(i.id)))
-      .map(aplicarEdicao);
-    return [...apenasLocais, ...apiLista];
-  } catch (error) {
-    console.warn("API do caixa indisponível; usando dados locais.", error.message);
-    return locais.map(aplicarEdicao);
-  }
+  const resposta = await requisicaoJson('/caixa');
+  if (!Array.isArray(resposta)) throw new Error('Lista de transações inválida.');
+  return resposta;
 }
 
 async function excluirTransacao(id) {
-  removerEdicaoCaixa(id);
-  try {
-    const response = await fetch(`${API_CAIXA}/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-
-    if (!response.ok && response.status !== 404) {
-      const texto = await response.text();
-      let mensagem = "Erro ao excluir transação";
-      try {
-        mensagem = texto ? JSON.parse(texto).error || mensagem : mensagem;
-      } catch {
-        // Resposta não-JSON do servidor
-      }
-      throw new Error(mensagem);
-    }
-  } catch (error) {
-    const locais = lerLocal();
-    const existeLocal = locais.some((item) => String(item.id) === String(id));
-    if (!existeLocal) {
-      throw error;
-    }
-  }
-
-  const filtradas = lerLocal().filter((item) => String(item.id) !== String(id));
-  salvarLocal(filtradas);
-  return true;
+  return requisicaoJson(`/caixa/${encodeURIComponent(id)}`, 'DELETE');
 }
 
 function calcularFluxoCaixa(movimentacoes = []) {
@@ -465,10 +272,6 @@ function montarDadosGraficos(transacoesDoMes, mes, ano) {
 function FluxoCaixa() {
   const navigate = useNavigate();
 
-  const dadosDespesasIniciais = lerDespesasFixasVariaveis();
-  const [despesasFixas, setDespesasFixas] = useState(dadosDespesasIniciais.fixas);
-  const [despesasVariaveis, setDespesasVariaveis] = useState(dadosDespesasIniciais.variaveis);
-
   const [menuFixasAberto, setMenuFixasAberto] = useState(false);
   const [menuVariaveisAberto, setMenuVariaveisAberto] = useState(false);
   const [modoFixas, setModoFixas] = useState(null);
@@ -506,6 +309,7 @@ function FluxoCaixa() {
   });
 
   const [transacoesApi, setTransacoesApi] = useState([]);
+  const [erroCaixa, setErroCaixa] = useState("");
   const [itensBaseRemovidos, setItensBaseRemovidos] = useState([]);
 
   const [modalDetalhesEntradaAberto, setModalDetalhesEntradaAberto] = useState(false);
@@ -521,121 +325,26 @@ function FluxoCaixa() {
   const [nomeArquivoSaida, setNomeArquivoSaida] = useState("");
   const [nomeArquivoEntrada, setNomeArquivoEntrada] = useState("");
 
-  const abrirAdicionarFixa = () => {
-    setMenuFixasAberto(false);
-    const base = despesasFixas.map((item) => ({
-      ...item,
-      valorTexto: Number(item.valor).toLocaleString("pt-BR", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }),
-    }));
-    setRascunhoFixas([...base, { nome: "", valor: 0, valorTexto: "0,00" }]);
-    setModoFixas("editar");
-  };
-
-  const abrirEditarFixas = () => {
-    setMenuFixasAberto(false);
-    setRascunhoFixas(
-      despesasFixas.map((item) => ({
-        ...item,
-        valorTexto: Number(item.valor).toLocaleString("pt-BR", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }),
-      }))
-    );
-    setModoFixas("editar");
-  };
-
-  const abrirExcluirFixas = () => {
-    setMenuFixasAberto(false);
-    setModoFixas("excluir");
-  };
-
-  const salvarFixas = () => {
-    const atualizadas = rascunhoFixas
-      .filter((item) => String(item.nome ?? "").trim() !== "")
-      .map((item) => ({
-        nome: String(item.nome).trim(),
-        valor: parseValorMoeda(item.valorTexto ?? item.valor),
-      }));
-    setDespesasFixas(atualizadas);
-    salvarDespesasFixasVariaveis(atualizadas, despesasVariaveis);
-    setModoFixas(null);
-  };
-
-  const cancelarFixas = () => {
-    setRascunhoFixas([]);
-    setModoFixas(null);
-  };
-
-  const removerItemFixo = (index) => {
-    const atualizadas = despesasFixas.filter((_, idx) => idx !== index);
-    setDespesasFixas(atualizadas);
-    salvarDespesasFixasVariaveis(atualizadas, despesasVariaveis);
-  };
-
-  const abrirAdicionarVariavel = () => {
-    setMenuVariaveisAberto(false);
-    const base = despesasVariaveis.map((item) => ({
-      ...item,
-      valorTexto: Number(item.valor).toLocaleString("pt-BR", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }),
-    }));
-    setRascunhoVariaveis([...base, { nome: "", valor: 0, valorTexto: "0,00" }]);
-    setModoVariaveis("editar");
-  };
-
-  const abrirEditarVariaveis = () => {
-    setMenuVariaveisAberto(false);
-    setRascunhoVariaveis(
-      despesasVariaveis.map((item) => ({
-        ...item,
-        valorTexto: Number(item.valor).toLocaleString("pt-BR", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }),
-      }))
-    );
-    setModoVariaveis("editar");
-  };
-
-  const abrirExcluirVariaveis = () => {
-    setMenuVariaveisAberto(false);
-    setModoVariaveis("excluir");
-  };
-
-  const salvarVariaveis = () => {
-    const atualizadas = rascunhoVariaveis
-      .filter((item) => String(item.nome ?? "").trim() !== "")
-      .map((item) => ({
-        nome: String(item.nome).trim(),
-        valor: parseValorMoeda(item.valorTexto ?? item.valor),
-      }));
-    setDespesasVariaveis(atualizadas);
-    salvarDespesasFixasVariaveis(despesasFixas, atualizadas);
-    setModoVariaveis(null);
-  };
-
-  const cancelarVariaveis = () => {
-    setRascunhoVariaveis([]);
-    setModoVariaveis(null);
-  };
-
-  const removerItemVariavel = (index) => {
-    const atualizadas = despesasVariaveis.filter((_, idx) => idx !== index);
-    setDespesasVariaveis(atualizadas);
-    salvarDespesasFixasVariaveis(despesasFixas, atualizadas);
-  };
+  const abrirAdicionarFixa = () => { setMenuFixasAberto(false); setFormSaida(p => ({ ...p, category: "FIXED" })); setModalRegistrarSaidaAberto(true); };
+  const abrirAdicionarVariavel = () => { setMenuVariaveisAberto(false); setFormSaida(p => ({ ...p, category: "VARIABLE" })); setModalRegistrarSaidaAberto(true); };
+  const abrirEditarFixas = () => { setMenuFixasAberto(false); setModalMovimentacoesAberto(true); };
+  const abrirExcluirFixas = abrirEditarFixas;
+  const abrirEditarVariaveis = () => { setMenuVariaveisAberto(false); setModalMovimentacoesAberto(true); };
+  const abrirExcluirVariaveis = abrirEditarVariaveis;
+  const salvarFixas = () => setModoFixas(null);
+  const cancelarFixas = salvarFixas;
+  const salvarVariaveis = () => setModoVariaveis(null);
+  const cancelarVariaveis = salvarVariaveis;
+  const removerItemFixo = abrirEditarFixas;
+  const removerItemVariavel = abrirEditarVariaveis;
 
   const carregarTransacoes = async () => {
     try {
       const dados = await listarTransacoes();
-      setTransacoesApi(Array.isArray(dados) ? dados : dados.data || []);
+      setTransacoesApi(dados);
+      setErroCaixa("");
     } catch (error) {
+      setErroCaixa(error.message);
       console.error("Erro ao carregar transações:", error.message);
     }
   };
@@ -754,19 +463,11 @@ function FluxoCaixa() {
       date: dataIso,
     };
 
-    if (entradaSelecionada.id) {
+    if (!entradaSelecionada.id) return;
+    try {
       await atualizarTransacao(entradaSelecionada.id, payload);
       await carregarTransacoes();
-    } else {
-      const nova = { ...payload, id: Date.now() };
-      const atuais = lerLocal();
-      salvarLocal([nova, ...atuais]);
-      if (entradaSelecionada.baseKey) {
-        setItensBaseRemovidos((prev) => [...prev, entradaSelecionada.baseKey]);
-      }
-      await carregarTransacoes();
-      setEntradaSelecionada((prev) => ({ ...prev, id: nova.id, baseKey: null }));
-    }
+    } catch (erro) { alert(erro.message); return; }
 
     setEditandoDetalhes(false);
   };
@@ -789,19 +490,11 @@ function FluxoCaixa() {
       date: dataIso,
     };
 
-    if (saidaSelecionada.id) {
+    if (!saidaSelecionada.id) return;
+    try {
       await atualizarTransacao(saidaSelecionada.id, payload);
       await carregarTransacoes();
-    } else {
-      const nova = { ...payload, id: Date.now() };
-      const atuais = lerLocal();
-      salvarLocal([nova, ...atuais]);
-      if (saidaSelecionada.baseKey) {
-        setItensBaseRemovidos((prev) => [...prev, saidaSelecionada.baseKey]);
-      }
-      await carregarTransacoes();
-      setSaidaSelecionada((prev) => ({ ...prev, id: nova.id, baseKey: null }));
-    }
+    } catch (erro) { alert(erro.message); return; }
 
     setEditandoDetalhesSaida(false);
   };
@@ -868,7 +561,7 @@ function FluxoCaixa() {
       automatico: Boolean(item.automatico || item.pedidoId != null),
       titulo: item.descricao || item.titulo,
       data: formatarDataParaIso(item.dataCompleta || item.data || new Date().toISOString().slice(0, 10)),
-      categoria: item.categoria || item.categoriaVisual || "Venda de produto",
+      categoria: item.categoria || item.categoriaVisual || "",
       valor: Number(item.valorNumerico ?? parseValorMoeda(item.valor)).toLocaleString("pt-BR", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -891,7 +584,7 @@ function FluxoCaixa() {
       automatico: Boolean(item.automatico || item.pedidoId != null),
       titulo: item.descricao || item.titulo,
       data: formatarDataParaIso(item.dataCompleta || item.data || new Date().toISOString().slice(0, 10)),
-      categoria: item.categoria || item.categoriaVisual || "Insumos",
+      categoria: item.categoria || item.categoriaVisual || "",
       valor: Number(item.valorNumerico ?? parseValorMoeda(item.valor)).toLocaleString("pt-BR", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -932,7 +625,7 @@ function FluxoCaixa() {
       valorNumerico: valorNum,
       valor: valorNum.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
       dataCompleta: t.date || new Date().toISOString().slice(0, 10),
-      categoria: t.categoriaVisual || (ehEntrada ? "Venda de produto" : "Insumos"),
+      categoria: t.categoriaVisual || "Não informada",
       observacoes: t.observacoes || t.observation || "",
       itens: t.detalhes || t.description || t.descricao || "",
       tipoDespesa: t.category === "FIXED" ? "Fixa" : "Variável",
@@ -996,21 +689,12 @@ function FluxoCaixa() {
   const formatarMoeda = (num) =>
     Number(num).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-  const listaFixasAtiva =
-    modoFixas === "editar"
-      ? rascunhoFixas.map((item) => ({
-          nome: item.nome,
-          valor: parseValorMoeda(item.valorTexto ?? item.valor),
-        }))
-      : despesasFixas;
-
-  const listaVariaveisAtiva =
-    modoVariaveis === "editar"
-      ? rascunhoVariaveis.map((item) => ({
-          nome: item.nome,
-          valor: parseValorMoeda(item.valorTexto ?? item.valor),
-        }))
-      : despesasVariaveis;
+  const despesasFixas = transacoesParaCalculo.filter(t => t.type === "EXPENSE" && t.category === "FIXED" && !t.automatico && t.pedidoId == null)
+    .map(t => ({ id: t.id, nome: t.description || t.descricao, valor: Number(t.amount) || 0 }));
+  const despesasVariaveis = transacoesParaCalculo.filter(t => t.type === "EXPENSE" && t.category !== "FIXED" && !t.automatico && t.pedidoId == null)
+    .map(t => ({ id: t.id, nome: t.description || t.descricao, valor: Number(t.amount) || 0 }));
+  const listaFixasAtiva = despesasFixas;
+  const listaVariaveisAtiva = despesasVariaveis;
 
   // As despesas variáveis automáticas entram na pizza e no ranking,
   // mas não são copiadas para a lista manual do navegador.
@@ -1136,7 +820,8 @@ function FluxoCaixa() {
       <Sidebar paginaAtiva="Fluxo de caixa" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
+        {erroCaixa && <p role="alert">Não foi possível atualizar o caixa: {erroCaixa}</p>}
 
         <main className="conteudoFluxoCaixa">
           {/* CABEÇALHO */}
@@ -1866,7 +1551,7 @@ function FluxoCaixa() {
                 <label>
                   Descrição
                   <input
-                    type="text"
+                    type="text" disabled
                     value={entradaSelecionada.itens}
                     readOnly={!editandoDetalhes}
                     onChange={(e) =>
@@ -1876,17 +1561,17 @@ function FluxoCaixa() {
                 </label>
 
                 <label>
-                  Anexar comprovante (opcional)
+                  Anexar comprovante (ainda indisponível no caixa)
                   <label className="areaUpload" htmlFor="comprovanteDetalhesModal">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M12 16V4M12 4l-4 4M12 4l4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                       <path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                    <span>Clique aqui para anexar ou arraste o arquivo aqui</span>
+                    <span>Envio de comprovantes do caixa ainda não implementado</span>
                     <span>PDF, JPG, JPEG ou PNG (máx. 10MB)</span>
                     <input
                       id="comprovanteDetalhesModal"
-                      type="file"
+                      type="file" disabled
                       accept=".pdf,.jpg,.jpeg,.png"
                       onChange={handleArquivoDetalhes}
                     />
@@ -2035,7 +1720,7 @@ function FluxoCaixa() {
                   <label>
                     Descrição
                     <input
-                      type="text"
+                      type="text" disabled
                       value={saidaSelecionada.descricao}
                       readOnly={!editandoDetalhesSaida}
                       onChange={(e) =>
@@ -2058,17 +1743,17 @@ function FluxoCaixa() {
                 </div>
 
                 <label>
-                  Anexar comprovante (opcional)
+                  Anexar comprovante (ainda indisponível no caixa)
                   <label className="areaUpload" htmlFor="comprovanteDetalhesSaidaModal">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M12 16V4M12 4l-4 4M12 4l4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                       <path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                    <span>Clique aqui para anexar ou arraste o arquivo aqui</span>
+                    <span>Envio de comprovantes do caixa ainda não implementado</span>
                     <span>PDF, JPG, JPEG ou PNG (máx. 10MB)</span>
                     <input
                       id="comprovanteDetalhesSaidaModal"
-                      type="file"
+                      type="file" disabled
                       accept=".pdf,.jpg,.jpeg,.png"
                       onChange={handleArquivoDetalhesSaida}
                     />
@@ -2351,13 +2036,12 @@ function FluxoCaixa() {
 
                 <div className="linhaFormRegistrar colunas2">
                   <label>
-                    Descrição<span className="obrigatorio">*</span>
+                    Descrição adicional (indisponível)
                     <input
-                      type="text"
-                      placeholder="Escreva aqui a descrição..."
+                      type="text" disabled
+                      placeholder="Use o título e as observações"
                       value={formSaida.detalhes}
                       onChange={(e) => setFormSaida({ ...formSaida, detalhes: e.target.value })}
-                      required
                     />
                   </label>
                   <label>
@@ -2374,17 +2058,17 @@ function FluxoCaixa() {
                 </div>
 
                 <label>
-                  Anexar comprovante (opcional)
+                  Anexar comprovante (ainda indisponível no caixa)
                   <label className="areaUpload" htmlFor="comprovanteSaidaModal">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M12 16V4M12 4l-4 4M12 4l4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                       <path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                    <span>Clique aqui para anexar ou arraste o arquivo aqui</span>
+                    <span>Envio de comprovantes do caixa ainda não implementado</span>
                     <span>PDF, JPG, JPEG ou PNG (máx. 10MB)</span>
                     <input
                       id="comprovanteSaidaModal"
-                      type="file"
+                      type="file" disabled
                       accept=".pdf,.jpg,.jpeg,.png"
                       onChange={handleArquivoSaida}
                     />
@@ -2493,28 +2177,27 @@ function FluxoCaixa() {
                 </div>
 
                 <label>
-                  Descrição<span className="obrigatorio">*</span>
+                  Descrição adicional (indisponível)
                   <input
-                    type="text"
-                    placeholder="Escreva aqui a descrição..."
+                    type="text" disabled
+                    placeholder="Use o título e as observações"
                     value={formEntrada.detalhes}
                     onChange={(e) => setFormEntrada({ ...formEntrada, detalhes: e.target.value })}
-                    required
                   />
                 </label>
 
                 <label>
-                  Anexar comprovante (opcional)
+                  Anexar comprovante (ainda indisponível no caixa)
                   <label className="areaUpload" htmlFor="comprovanteEntradaModal">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M12 16V4M12 4l-4 4M12 4l4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                       <path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                    <span>Clique aqui para anexar ou arraste o arquivo aqui</span>
+                    <span>Envio de comprovantes do caixa ainda não implementado</span>
                     <span>PDF, JPG, JPEG ou PNG (máx. 10MB)</span>
                     <input
                       id="comprovanteEntradaModal"
-                      type="file"
+                      type="file" disabled
                       accept=".pdf,.jpg,.jpeg,.png"
                       onChange={handleArquivoEntrada}
                     />

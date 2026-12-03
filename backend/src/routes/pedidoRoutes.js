@@ -1,7 +1,11 @@
 const { Router } = require('express');
 const multer = require('multer');
 const pedidoController = require('../controllers/pedidoController');
+const { autenticar } = require('../middlewares/autenticacaoMiddleware');
+
 const router = Router();
+
+router.use(autenticar);
 
 // O arquivo fica na memória só durante o cadastro; depois é gravado no MySQL.
 const upload = multer({

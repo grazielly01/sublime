@@ -1,4 +1,6 @@
 import "./Header.css";
+import useLogoFabrica from "../../services/useLogoFabrica.js";
+import { nomeFabricaSessao } from "../../services/api.js";
 import { useNavigate } from "react-router-dom";
 
 function Header({
@@ -8,6 +10,7 @@ function Header({
   aoClicarNotificacoes,
 }) {
   const navigate = useNavigate();
+  const logoFabrica = useLogoFabrica();
 
   const lidarCliqueNotificacao = () => {
     if (aoClicarNotificacoes) {
@@ -22,14 +25,14 @@ function Header({
       <header className="header">
         <div className="grupoMarcaHeader">
           <div className="logoIndustria">
-            {logoIndustria ? (
-              <img src={logoIndustria} alt={nomeIndustria} className="imagemLogo" />
+            {logoFabrica ? (
+              <img src={logoFabrica} alt={nomeFabricaSessao() || "Indústria"} className="imagemLogo" />
             ) : (
               <div className="logoVazia"></div>
             )}
           </div>
 
-          <h2 className="nomeIndustria">{nomeIndustria}</h2>
+          <h2 className="nomeIndustria">{nomeFabricaSessao() || "Indústria"}</h2>
         </div>
 
         <button

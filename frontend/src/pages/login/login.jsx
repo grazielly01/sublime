@@ -1,4 +1,6 @@
 import "./login.css";
+import { useState, useRef } from "react";
+import { autenticarConta } from "../../services/api.js";
 import Input from "../../componentes/Input/Input.jsx";
 import Button from "../../componentes/Button/Button.jsx";
 import { useNavigate } from "react-router-dom";
@@ -10,9 +12,27 @@ import fraseLogin from "../../../img/frase-login.png";
 function Login() {
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const enviando = useRef(false);
+
+  const handleLogin = async (e) => {
     e.preventDefault();
-    navigate("/visaogeral");
+    if (enviando.current) return;
+    enviando.current = true;
+    setOcupado(true);
+    setErro("");
+    try {
+      await autenticarConta("login", { email_usuario: email.trim(), senha_usuario: senha });
+      navigate("/visaogeral", { replace: true });
+    } catch (error) {
+      setErro(error.message);
+    } finally {
+      enviando.current = false;
+      setOcupado(false);
+    }
   };
 
   return (
@@ -47,6 +67,7 @@ function Login() {
           <h1 className="tituloLogin">Login</h1>
 
           <form className="formLogin" onSubmit={handleLogin}>
+            {erro && <p role="alert" style={{ color: "#870B22" }}>{erro}</p>}
             <div className="campoLogin">
               <label htmlFor="inputEmail" className="labelCampo">
                 E-mail:
@@ -66,7 +87,7 @@ function Login() {
                   <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                 </svg>
 
-                <Input id="inputEmail" placeholder="Digite seu e-mail" type="email" />
+                <Input id="inputEmail" placeholder="Digite seu e-mail" type="email" value={email} onChange={e => setEmail(e.target.value)} disabled={ocupado} />
               </div>
             </div>
 
@@ -89,7 +110,7 @@ function Login() {
                   <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                 </svg>
 
-                <Input id="inputSenha" placeholder="Digite sua senha" type="password" />
+                <Input id="inputSenha" placeholder="Digite sua senha" type="password" value={senha} onChange={e => setSenha(e.target.value)} disabled={ocupado} />
               </div>
 
               <div className="linhaAbaixoSenha">
@@ -111,7 +132,7 @@ function Login() {
             </div>
 
             <div className="botaoEntrar">
-              <Button texto="Entrar" type="submit" onClick={handleLogin} />
+              <Button texto={ocupado ? "Entrando..." : "Entrar"} type="submit" disabled={ocupado} />
             </div>
 
             <p className="primeiroAcesso">

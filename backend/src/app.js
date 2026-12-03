@@ -1,7 +1,7 @@
-
 const express = require('express');
 const cors = require('cors');
 
+const authRoutes = require('./routes/authRoutes');
 const usuarioRoutes = require('./routes/usuarioRoutes');
 const estoqueRoutes = require('./routes/estoqueRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
@@ -12,7 +12,6 @@ const caixaRoutes = require('./routes/caixaRoutes');
 const visaoGeralRoutes = require('./routes/visaoGeralRoutes');
 const calendarioRoutes = require('./routes/calendarioRoutes');
 const produtoRoutes = require('./routes/produtoRoutes');
-
 
 const app = express();
 
@@ -25,6 +24,10 @@ app.get('/', (req, res) => {
   });
 });
 
+// Rotas de cadastro, login e autenticação.
+app.use('/api/auth', authRoutes);
+
+// Módulos do sistema.
 app.use('/api/usuarios', usuarioRoutes);
 app.use('/api/estoque', estoqueRoutes);
 app.use('/api/dashboard', dashboardRoutes);
@@ -35,4 +38,5 @@ app.use('/api/caixa', caixaRoutes);
 app.use('/api/visaoGeral', visaoGeralRoutes);
 app.use('/api/calendario', calendarioRoutes);
 app.use('/api/produtos', produtoRoutes);
+
 module.exports = app;

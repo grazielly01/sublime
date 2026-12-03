@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import "./cadastro.css";
+import { autenticarConta } from "../../services/api.js";
 import Input from "../../componentes/Input/Input.jsx";
 import Button from "../../componentes/Button/Button.jsx";
 import Select from "../../componentes/Select/Select.jsx";
@@ -17,16 +18,38 @@ function Cadastro() {
   const [cargo, setCargo] = useState("");
   const [erro, setErro] = useState("");
 
-  const cadastrarUsuario = (e) => {
-    if (e && e.preventDefault) e.preventDefault();
+  const [senha, setSenha] = useState("");
+  const [tipo, setTipo] = useState("");
+  const [fabrica, setFabrica] = useState("");
+  const [senhaFabrica, setSenhaFabrica] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const enviando = useRef(false);
+  const criar = tipo === "Cadastrar nova fábrica";
 
-    if (!nome.trim() || !telefone.trim() || !email.trim() || !cargo) {
+  const cadastrarUsuario = async (e) => {
+    e.preventDefault();
+    if (enviando.current) return;
+    if (!nome.trim() || !telefone.trim() || !email.trim() || !senha || !tipo || !fabrica.trim() || !senhaFabrica || (!criar && !cargo)) {
       setErro("Preencha todos os campos para concluir o cadastro.");
       return;
     }
-
+    if (senha.length < 8 || (criar && senhaFabrica.length < 8)) {
+      setErro("A senha pessoal e a senha de uma nova fábrica devem ter pelo menos 8 caracteres.");
+      return;
+    }
+    enviando.current = true;
+    setOcupado(true);
     setErro("");
-    navigate("/login");
+    try {
+      await autenticarConta("cadastro", {
+        nome_usuario: nome.trim(), telefone_usuario: telefone.replace(/[^0-9+]/g, ""),
+        email_usuario: email.trim(), senha_usuario: senha,
+        tipo_cadastro: criar ? "criar" : "ingressar", nome_fabrica: fabrica.trim(),
+        senha_fabrica: senhaFabrica, cargo_usuario: criar ? "Gerente" : cargo
+      });
+      navigate("/visaogeral", { replace: true });
+    } catch (error) { setErro(error.message); }
+    finally { enviando.current = false; setOcupado(false); }
   };
 
   return (
@@ -167,30 +190,36 @@ function Cadastro() {
               </div>
             </div>
 
-            {/* Campo de selecionar cargo */}
             <div className="campoCadastro">
-              <label htmlFor="selectCargo" className="labelCampo">
-                Selecione seu cargo:
-              </label>
-              <Select
-                id="selectCargo"
-                options={[
-                  "Gerente/sub-gerente",
-                  "Gerente de produção",
-                  "Gerente de estoque",
-                  "Gerente comercial",
-                ]}
-                value={cargo}
-                onChange={(e) => {
-                  setCargo(e.target.value);
-                  if (erro) setErro("");
-                }}
-              />
+              <label htmlFor="inputSenhaPessoal" className="labelCampo">Senha pessoal:</label>
+              <div className="inputComIcone"><Input id="inputSenhaPessoal" type="password" placeholder="Mínimo de 8 caracteres" value={senha} onChange={e => setSenha(e.target.value)} /></div>
             </div>
+
+            <div className="campoCadastro">
+              <label htmlFor="selectTipo" className="labelCampo">Tipo de cadastro:</label>
+              <Select id="selectTipo" options={["Cadastrar nova fábrica", "Ingressar em fábrica existente"]} value={tipo} onChange={e => { setTipo(e.target.value); setCargo(""); setSenhaFabrica(""); }} />
+            </div>
+
+            {tipo && <>
+              <div className="campoCadastro">
+                <label htmlFor="inputFabrica" className="labelCampo">Nome da fábrica:</label>
+                <div className="inputComIcone"><Input id="inputFabrica" placeholder="Nome da fábrica" value={fabrica} onChange={e => setFabrica(e.target.value)} /></div>
+              </div>
+              <div className="campoCadastro">
+                <label htmlFor="inputSenhaFabrica" className="labelCampo">Senha da fábrica:</label>
+                <div className="inputComIcone"><Input id="inputSenhaFabrica" type="password" placeholder={criar ? "Crie uma senha de pelo menos 8 caracteres" : "Informe a senha da fábrica"} value={senhaFabrica} onChange={e => setSenhaFabrica(e.target.value)} /></div>
+              </div>
+              <div className="campoCadastro">
+                <label htmlFor="selectCargo" className="labelCampo">Cargo:</label>
+                {criar ? <div className="inputComIcone"><Input id="selectCargo" value="Gerente" disabled /></div> : (
+                  <Select id="selectCargo" options={["Gerente", "Gerente de produção", "Gerente de estoque", "Gerente de pedidos", "Outro"]} value={cargo} onChange={e => setCargo(e.target.value)} />
+                )}
+              </div>
+            </>}
 
             {/* Botão de cadastrar */}
             <div className="botaoCadastrar">
-              <Button texto="Cadastrar" type="submit" onClick={cadastrarUsuario} />
+              <Button texto={ocupado ? "Cadastrando..." : "Cadastrar"} type="submit" disabled={ocupado} />
             </div>
 
             <p className="jaTemConta">

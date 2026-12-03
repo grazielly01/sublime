@@ -1,14 +1,33 @@
+/*
+
+ANOTAÇÃO IMPORTANTE: EXPLICAÇÃO DOS ALERTAS:
+-quantidade em estoque igual ou inferior à quantidade minima     (MÉDIA)
+-quantidade em estoque sendo zero                                (ALTA)
+-insumo faltando de 8 a 30 dias pra vencer                       (MÉDIA)
+-insumo faltando de 0 a 7 dias pra vencer                        (ALTA)
+-pedido com status "aguardando"                                  (MÉDIA)
+-pedido com qualquer outro status, menos entregue e cancelado    (BAIXA)
+-ordem cancelada                                                 (BAIXA)
+-ordem com 7 ou mais produtos para produzir                      (MÉDIA)
+-ordem com data de entrega em 3 dias                             (MÉDIA)
+-total de saídas do mês superior ao total de entradas            (ALTA)
+-saídas do mês atingindo 80% a 100% das entradas                 (MEDIA)
+
+*/
+
+
 import { useState, useEffect } from "react";
 import "./alertas.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Alert from "../../componentes/Alerts/Alerts.jsx";
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado,  API_URL } from "../../services/api.js";
 
 function Alertas() {
   const [alertas, setAlertas] = useState([]);
   const [filtroAtivo, setFiltroAtivo] = useState("TODOS");
   const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
 
   const opcoesFiltro = [
     { label: "Todos", value: "TODOS" },
@@ -19,16 +38,18 @@ function Alertas() {
   ];
 
   // Buscar alertas no backend
-  const carregarAlertas = async (categoria) => {
+  const carregarAlertas = async (categoria, signal) => {
     try {
       setCarregando(true);
+      setErro("");
 
       const url =
         categoria && categoria !== "TODOS"
           ? `${API_URL}/alertas?categoria=${encodeURIComponent(categoria)}`
           : `${API_URL}/alertas`;
 
-      const response = await fetch(url, {
+      const response = await fetchAutenticado(url, {
+        signal,
         headers: {
           Accept: "application/json",
         },
@@ -40,24 +61,37 @@ function Alertas() {
 
       const result = await response.json();
 
-      setAlertas(Array.isArray(result.data) ? result.data : []);
+      if (!Array.isArray(result.data)) {
+        throw new Error("Resposta inválida do backend.");
+      }
+
+      if (!signal.aborted) {
+        setAlertas(result.data);
+      }
     } catch (error) {
-      console.error("Erro ao carregar alertas:", error);
-      setAlertas([]);
+      if (!signal.aborted) {
+        console.error("Erro ao carregar alertas:", error);
+        setAlertas([]);
+        setErro(`Não foi possível carregar os alertas. ${error.message}`);
+      }
     } finally {
-      setCarregando(false);
+      if (!signal.aborted) {
+        setCarregando(false);
+      }
     }
   };
 
   // Atualizar quando mudar o filtro
   useEffect(() => {
-    carregarAlertas(filtroAtivo);
+    const controller = new AbortController();
+    carregarAlertas(filtroAtivo, controller.signal);
+    return () => controller.abort();
   }, [filtroAtivo]);
 
   // Dispensar alerta
   const dispensarAlerta = async (id) => {
     try {
-      const response = await fetch(`${API_URL}/alertas/${id}`, {
+      const response = await fetchAutenticado(`${API_URL}/alertas/${encodeURIComponent(id)}`, {
         method: "DELETE",
         headers: {
           Accept: "application/json",
@@ -80,14 +114,14 @@ function Alertas() {
       <Sidebar paginaAtiva="Alertas" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <div className="conteudoAlertas conteudoAlertas2">
           <h1 className="tituloAlertas">Alertas</h1>
 
           <p className="subtituloAlertas">
             Notificações automáticas de estoque, validade,
-            financeiro e pedidos.
+            financeiro, pedidos e produção.
           </p>
 
           {/* Filtros */}
@@ -110,6 +144,8 @@ function Alertas() {
           <div className="listaAlertas">
             {carregando ? (
               <p style={{ marginTop: "20px" }}>Carregando alertas...</p>
+            ) : erro ? (
+              <p style={{ marginTop: "20px" }}>{erro}</p>
             ) : alertas.length === 0 ? (
               <p style={{ marginTop: "20px" }}>
                 Nenhum alerta nesta categoria.

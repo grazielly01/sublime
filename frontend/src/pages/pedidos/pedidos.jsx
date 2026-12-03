@@ -8,12 +8,12 @@ import Button from "../../componentes/Button/Button.jsx";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Select from "../../componentes/Select/Select.jsx";
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado,  API_URL } from "../../services/api.js";
 
 
 
 async function requisicao(caminho, metodo = "GET", dados) {
-  const resposta = await fetch(`${API_URL}${caminho}`, {
+  const resposta = await fetchAutenticado(`${API_URL}${caminho}`, {
     method: metodo,
     ...(dados === undefined ? {} : dados instanceof FormData ? { body: dados } : {
       headers: { "Content-Type": "application/json" },
@@ -29,6 +29,24 @@ async function requisicao(caminho, metodo = "GET", dados) {
 }
 
 const API_PEDIDOS = "/pedidos";
+
+async function baixarComprovante(e, id) {
+  e.preventDefault();
+  try {
+    const resposta = await fetchAutenticado(`${API_URL}${API_PEDIDOS}/${encodeURIComponent(id)}/comprovante`);
+    if (!resposta.ok) throw new Error("Não foi possível baixar o comprovante.");
+    const blob = await resposta.blob();
+    const ext = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }[blob.type] || "bin";
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `comprovante-pedido-${id}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (erro) { alert(erro.message); }
+}
 
 // A data continua em ISO para o banco. Só o texto do card muda para o padrão brasileiro.
 function formatarPrazoBR(valor) {
@@ -313,7 +331,7 @@ function Pedidos() {
       <Sidebar paginaAtiva="Pedidos" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <div className="conteudoPedidos conteudoPedidos2">
           {/* Topo da página */}
@@ -521,7 +539,7 @@ function Pedidos() {
                 <div className="campoDetalhe comprovantePedido">
                   <label>Comprovante de pagamento</label>
                   {pedidoSelecionado.temComprovante ? (
-                    <a className="linkComprovantePedido" href={`${API_URL}${API_PEDIDOS}/${encodeURIComponent(pedidoSelecionado.id)}/comprovante`}>
+                    <a className="linkComprovantePedido" href="#" onClick={e => baixarComprovante(e, pedidoSelecionado.id)}>
                       Baixar comprovante
                     </a>
                   ) : <p className="infoPedido">Nenhum comprovante anexado.</p>}

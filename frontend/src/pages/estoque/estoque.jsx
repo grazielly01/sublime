@@ -7,10 +7,10 @@ import Header from "../../componentes/Header/Header.jsx";
 import Select from "../../componentes/Select/Select.jsx";
 import { useState, useEffect } from "react";
 
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado,  API_URL } from "../../services/api.js";
 
 async function requisicao(caminho, metodo = "GET", dados) {
-  const resposta = await fetch(`${API_URL}${caminho}`, {
+  const resposta = await fetchAutenticado(`${API_URL}${caminho}`, {
     method: metodo,
     ...(dados === undefined ? {} : {
       headers: { "Content-Type": "application/json" },
@@ -268,7 +268,7 @@ function Estoque() {
       <Sidebar paginaAtiva="Estoque" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <div className="conteudoEstoque conteudoEstoque2">
           <h1 className="tituloEstoque">Estoque de insumos</h1>

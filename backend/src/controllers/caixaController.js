@@ -42,41 +42,77 @@ class CaixaController {
   async create(req, res) {
     try {
       const { description, amount, type, category, date } = req.body;
+
       if (!description || amount === undefined || amount === null || !type || !date) {
-        return res.status(400).json({ error: 'Preencha todos os campos obrigatórios.' });
+        return res.status(400).json({
+          error: 'Preencha todos os campos obrigatórios.'
+        });
       }
+
       const valor = Number(amount);
+
       if (!Number.isFinite(valor) || valor <= 0) {
-        return res.status(400).json({ error: 'Informe um valor válido maior que zero.' });
+        return res.status(400).json({
+          error: 'Informe um valor válido maior que zero.'
+        });
       }
+
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        return res.status(400).json({ error: 'Data da transação inválida.' });
+        return res.status(400).json({
+          error: 'Data da transação inválida.'
+        });
       }
+
       if (type === 'INCOME') {
-        const item = await prisma.entradas.create({ data: {
-          nome_entrada: description.trim(),
-          data_entrada: new Date(`${date}T00:00:00`),
-          categoria_entrada: category || null,
-          valor_entrada: valor
-        } });
-        return res.status(201).json({ message: 'Transação registrada com sucesso!', transaction: formatarTransacaoEntrada(item) });
+        const item = await prisma.entradas.create({
+          data: {
+            nome_entrada: description.trim(),
+            data_entrada: new Date(`${date}T00:00:00`),
+            categoria_entrada: category || null,
+            valor_entrada: valor,
+            id_fabrica: req.idFabrica
+          }
+        });
+
+        return res.status(201).json({
+          message: 'Transação registrada com sucesso!',
+          transaction: formatarTransacaoEntrada(item)
+        });
       }
+
       if (type === 'EXPENSE') {
         if (!['FIXED', 'VARIABLE'].includes(category)) {
-          return res.status(400).json({ error: 'Informe uma categoria válida.' });
+          return res.status(400).json({
+            error: 'Informe uma categoria válida.'
+          });
         }
-        const item = await prisma.saidas.create({ data: {
-          nome_saida: description.trim(),
-          data_saida: new Date(`${date}T00:00:00`),
-          tipo_saida: category === 'FIXED' ? 'fixa' : 'variavel',
-          valor_saida: valor
-        } });
-        return res.status(201).json({ message: 'Transação registrada com sucesso!', transaction: formatarTransacaoSaida(item) });
+
+        const item = await prisma.saidas.create({
+          data: {
+            nome_saida: description.trim(),
+            data_saida: new Date(`${date}T00:00:00`),
+            tipo_saida: category === 'FIXED' ? 'fixa' : 'variavel',
+            valor_saida: valor,
+            id_fabrica: req.idFabrica
+          }
+        });
+
+        return res.status(201).json({
+          message: 'Transação registrada com sucesso!',
+          transaction: formatarTransacaoSaida(item)
+        });
       }
-      return res.status(400).json({ error: 'Tipo de transação inválido.' });
+
+      return res.status(400).json({
+        error: 'Tipo de transação inválido.'
+      });
+
     } catch (error) {
       console.error('Erro no caixaController:', error);
-      return res.status(500).json({ error: 'Erro ao registrar a transação.' });
+
+      return res.status(500).json({
+        error: 'Erro ao registrar a transação.'
+      });
     }
   }
 
@@ -84,37 +120,97 @@ class CaixaController {
   async getAll(req, res) {
     try {
       const [entradas, saidas] = await Promise.all([
-        prisma.entradas.findMany({ orderBy: { id_entrada: 'desc' } }),
-        prisma.saidas.findMany({ orderBy: { id_saida: 'desc' } })
+        prisma.entradas.findMany({
+          where: {
+            id_fabrica: req.idFabrica
+          },
+          orderBy: { id_entrada: 'desc' }
+        }),
+
+        prisma.saidas.findMany({
+          where: {
+            id_fabrica: req.idFabrica
+          },
+          orderBy: { id_saida: 'desc' }
+        })
       ]);
-      const transacoes = [...entradas.map(formatarTransacaoEntrada), ...saidas.map(formatarTransacaoSaida)]
-        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const transacoes = [
+        ...entradas.map(formatarTransacaoEntrada),
+        ...saidas.map(formatarTransacaoSaida)
+      ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
       return res.json(transacoes);
+
     } catch (error) {
       console.error('Erro ao listar caixa:', error);
-      return res.status(500).json({ error: 'Erro ao carregar transações do banco de dados.' });
+
+      return res.status(500).json({
+        error: 'Erro ao carregar transações do banco de dados.'
+      });
     }
   }
 
   async getById(req, res) {
     try {
       const rawId = String(req.params.id);
-      const [source, id] = rawId.includes('-') ? rawId.split('-') : ['', rawId];
+
+      const [source, id] = rawId.includes('-')
+        ? rawId.split('-')
+        : ['', rawId];
+
       if (source === 'entrada') {
-        const item = await prisma.entradas.findUnique({ where: { id_entrada: Number(id) } });
-        return item ? res.json(formatarTransacaoEntrada(item)) : res.status(404).json({ error: 'Transação não encontrada.' });
+        const item = await prisma.entradas.findUnique({
+          where: {
+            id_entrada: Number(id),
+            id_fabrica: req.idFabrica
+          }
+        });
+
+        return item
+          ? res.json(formatarTransacaoEntrada(item))
+          : res.status(404).json({ error: 'Transação não encontrada.' });
       }
+
       if (source === 'saida') {
-        const item = await prisma.saidas.findUnique({ where: { id_saida: Number(id) } });
-        return item ? res.json(formatarTransacaoSaida(item)) : res.status(404).json({ error: 'Transação não encontrada.' });
+        const item = await prisma.saidas.findUnique({
+          where: {
+            id_saida: Number(id),
+            id_fabrica: req.idFabrica
+          }
+        });
+
+        return item
+          ? res.json(formatarTransacaoSaida(item))
+          : res.status(404).json({ error: 'Transação não encontrada.' });
       }
+
       const numericId = Number(rawId);
-      const entrada = await prisma.entradas.findUnique({ where: { id_entrada: numericId } });
+
+      const entrada = await prisma.entradas.findUnique({
+        where: {
+          id_entrada: numericId,
+          id_fabrica: req.idFabrica
+        }
+      });
+
       if (entrada) return res.json(formatarTransacaoEntrada(entrada));
-      const saida = await prisma.saidas.findUnique({ where: { id_saida: numericId } });
-      return saida ? res.json(formatarTransacaoSaida(saida)) : res.status(404).json({ error: 'Transação não encontrada.' });
+
+      const saida = await prisma.saidas.findUnique({
+        where: {
+          id_saida: numericId,
+          id_fabrica: req.idFabrica
+        }
+      });
+
+      return saida
+        ? res.json(formatarTransacaoSaida(saida))
+        : res.status(404).json({ error: 'Transação não encontrada.' });
+
     } catch (error) {
-      return res.status(500).json({ error: 'Erro ao buscar transação.' });
+      return res.status(500).json({
+        error: 'Erro ao buscar transação.'
+      });
     }
   }
 
@@ -122,31 +218,86 @@ class CaixaController {
   async delete(req, res) {
     try {
       const rawId = String(req.params.id);
+
       const match = /^(?:(entrada|saida)-)?(\d+)$/.exec(rawId);
+
       if (!match || !Number.isSafeInteger(Number(match[2])) || Number(match[2]) < 1) {
         return res.status(400).json({ error: 'ID inválido.' });
       }
+
       const [, source, textoId] = match;
       const id = Number(textoId);
+
       const resultado = await prisma.$transaction(async tx => {
-        const entrada = source !== 'saida' ? await tx.entradas.findUnique({ where: { id_entrada: id } }) : null;
-        const saida = !entrada && source !== 'entrada' ? await tx.saidas.findUnique({ where: { id_saida: id } }) : null;
+        const entrada = source !== 'saida'
+          ? await tx.entradas.findUnique({
+              where: {
+                id_entrada: id,
+                id_fabrica: req.idFabrica
+              }
+            })
+          : null;
+
+        const saida = !entrada && source !== 'entrada'
+          ? await tx.saidas.findUnique({
+              where: {
+                id_saida: id,
+                id_fabrica: req.idFabrica
+              }
+            })
+          : null;
+
         const item = entrada || saida;
+
         if (!item) return 'nao_encontrado';
+
         if (item.id_pedido_origem != null) return 'automatico';
-        // O filtro garante que apenas um registro manual seja excluído.
+
+        // O filtro garante que apenas um registro manual
+        // pertencente à fábrica seja excluído.
         const removido = entrada
-          ? await tx.entradas.deleteMany({ where: { id_entrada: id, id_pedido_origem: null } })
-          : await tx.saidas.deleteMany({ where: { id_saida: id, id_pedido_origem: null } });
+          ? await tx.entradas.deleteMany({
+              where: {
+                id_entrada: id,
+                id_pedido_origem: null,
+                id_fabrica: req.idFabrica
+              }
+            })
+          : await tx.saidas.deleteMany({
+              where: {
+                id_saida: id,
+                id_pedido_origem: null,
+                id_fabrica: req.idFabrica
+              }
+            });
+
         return removido.count ? 'ok' : 'nao_encontrado';
       });
-      if (resultado === 'automatico') return res.status(409).json({ error: 'Este lançamento pertence a um pedido. Altere o pedido na página de Pedidos.' });
-      if (resultado === 'nao_encontrado') return res.status(404).json({ error: 'Transação não encontrada.' });
-      return res.json({ message: 'Transação excluída com sucesso!' });
+
+      if (resultado === 'automatico') {
+        return res.status(409).json({
+          error: 'Este lançamento pertence a um pedido. Altere o pedido na página de Pedidos.'
+        });
+      }
+
+      if (resultado === 'nao_encontrado') {
+        return res.status(404).json({
+          error: 'Transação não encontrada.'
+        });
+      }
+
+      return res.json({
+        message: 'Transação excluída com sucesso!'
+      });
+
     } catch (error) {
       console.error('Erro ao excluir transação:', error);
-      return res.status(500).json({ error: 'Erro ao excluir transação.' });
+
+      return res.status(500).json({
+        error: 'Erro ao excluir transação.'
+      });
     }
   }
 }
+
 module.exports = new CaixaController();

@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
+import { API_URL, obterToken, salvarSessao, encerrarSessao, fetchAutenticado } from "./services/api.js";
 import Sidebar from "./componentes/Sidebar/Sidebar.jsx";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
@@ -17,50 +18,53 @@ import Sair from "./pages/sair/sair.jsx";
 import Dashboard from "./pages/dashboard/dashboard.jsx";
 
 import FluxoCaixa from "./pages/fluxocaixa/FluxoCaixa.jsx";
-import FluxoCaixaRegistrar from "./pages/fluxocaixa/fluxocaixaRegistrar.jsx";
-import FluxoCaixaEntrada from "./pages/fluxocaixa/fluxocaixaEntrada.jsx";
-import FluxoCaixaMovimentacao from "./pages/fluxocaixa/fluxocaixaMovimentacao.jsx";
-import FluxoCaixaDespesa from "./pages/fluxocaixa/fluxocaixadespesa.jsx";
-import FluxoCaixaDetalhes from "./pages/fluxocaixa/fluxocaixaDetalhes.jsx";
-import FluxoCaixaSaida from "./pages/fluxocaixa/fluxocaixaSaida.jsx";
-import FluxoCaixaExcluir1 from "./pages/fluxocaixa/fluxocaixaExcluir1.jsx";
 
 import Configuracoes from "./pages/configuracoes/configuracoes.jsx";
 import EquipeConfig from "./pages/configuracoes/equipeConfig.jsx";
 import DadosConfig from "./pages/configuracoes/dadosConfig.jsx";
 import SistemaConfig from "./pages/configuracoes/sistemaConfig.jsx";
 import SegurancaConfig from "./pages/configuracoes/segurancaConfig.jsx";
-import RegistrarConfig from "./pages/configuracoes/registrarConfig.jsx";
 
 import Producao from "./pages/Producao/Producao.jsx";
-import RegistrarProducao from "./pages/Producao/registrarProducao.jsx";
-import DetalhesOrdem from "./pages/Producao/detalhesOrdem.jsx";
-import ExcluirOrdem from "./pages/Producao/excluirOrdem.jsx";
 
 import VisaoGeral from "./pages/visaogeral/visaogeral.jsx";
-import MetaVisaoGeral from "./pages/visaogeral/metavisaogeral.jsx";
-import RegistrarMeta from "./pages/visaogeral/registrarmeta.jsx";
-import DetalhesMeta from "./pages/visaogeral/detalhesmeta.jsx";
-import ExcluirMeta from "./pages/visaogeral/excluirmeta.jsx";
 
-import RegistrarPedido from "./pages/pedidos/registrarPedido.jsx";
-import DetalhesPedido from "./pages/pedidos/detalhesPedido.jsx";
-import ApagarPedido from "./pages/pedidos/apagarPedido.jsx";
 
-import RegistrarInsumo from "./pages/estoque/registrarInsumo.jsx";
-import DetalhesInsumo from "./pages/estoque/detalhesInsumo.jsx";
-import ApagarInsumo from "./pages/estoque/apagarInsumo.jsx";
 
-import RegistrarProduto from "./pages/produtos/registrarProduto.jsx";
-import DetalhesProduto from "./pages/produtos/detalhesProduto.jsx";
-import ApagarProduto from "./pages/produtos/apagarProduto.jsx";
 
-import RegistrarEvento from "./pages/calendario/registrarEvento.jsx";
-import DetalhesEvento from "./pages/calendario/detalhesEvento.jsx";
-import ApagarEvento from "./pages/calendario/apagarEvento.jsx";
 
 function App() {
   const location = useLocation();
+  const token = obterToken();
+  const [sessao, setSessao] = useState({ token: null, estado: "pendente" });
+  const [tentativa, setTentativa] = useState(0);
+
+  useEffect(() => {
+    if (!token) return;
+    let ativo = true;
+    const controller = new AbortController();
+    setSessao({ token, estado: "pendente" });
+    (async () => {
+      try {
+        const resposta = await fetchAutenticado(`${API_URL}/auth/me`, { signal: controller.signal, cache: "no-store" });
+        if (!ativo || obterToken() !== token) return;
+        if (resposta.status === 401 || resposta.status === 403) {
+          encerrarSessao();
+          setSessao({ token, estado: "invalida" });
+          return;
+        }
+        if (!resposta.ok) throw new Error("Falha ao validar sessão.");
+        const dados = await resposta.json();
+        if (!ativo || obterToken() !== token) return;
+        if (!dados.usuario?.fabrica?.id_fabrica) throw new Error("Sessão inválida.");
+        salvarSessao(token, dados.usuario);
+        setSessao({ token, estado: "valida" });
+      } catch (error) {
+        if (ativo && obterToken() === token) setSessao({ token, estado: "erro" });
+      }
+    })();
+    return () => { ativo = false; controller.abort(); };
+  }, [token, tentativa]);
 
   // Verifica se está em uma tela de autenticação (sem Sidebar)
   const isAuthPage =
@@ -81,6 +85,18 @@ function App() {
       });
   }, [location.pathname]);
 
+  if (!isAuthPage && !token) return <Navigate to="/login" replace />;
+  if (!isAuthPage && (sessao.token !== token || sessao.estado !== "valida")) {
+    return <main style={{ padding: 24 }}>
+      {sessao.token === token && sessao.estado === "erro" ? <>
+        <p>Não foi possível validar a sessão.</p>
+        <button onClick={() => setTentativa(n => n + 1)}>Tentar novamente</button>{" "}
+        <button onClick={() => { encerrarSessao(); window.location.replace("/login"); }}>Voltar ao login</button>
+      </> : <p>Validando sessão...</p>}
+    </main>;
+  }
+  if (isAuthPage && token && sessao.token === token && sessao.estado === "valida") return <Navigate to="/visaogeral" replace />;
+
   return (
     <div className="Fundo" style={{ padding: "0px" }}>
       {/* Sidebar só aparece fora das telas de autenticação */}
@@ -96,26 +112,26 @@ function App() {
 
           {/* Estoque */}
           <Route path="/estoque" element={<Estoque />} />
-          <Route path="/estoque/registrar" element={<RegistrarInsumo />} />
-          <Route path="/estoque/detalhes/" element={<DetalhesInsumo />} />
-          <Route path="/estoque/apagar/" element={<ApagarInsumo />} />
+          <Route path="/estoque/registrar" element={<Navigate to="/estoque" replace />} />
+          <Route path="/estoque/detalhes/" element={<Navigate to="/estoque" replace />} />
+          <Route path="/estoque/apagar/" element={<Navigate to="/estoque" replace />} />
 
           {/* Pedidos */}
           <Route path="/pedidos" element={<Pedidos />} />
-          <Route path="/pedidos/registrar" element={<RegistrarPedido />} />
-          <Route path="/pedidos/detalhes/:id" element={<DetalhesPedido />} />
-          <Route path="/pedidos/apagar/" element={<ApagarPedido />} />
+          <Route path="/pedidos/registrar" element={<Navigate to="/pedidos" replace />} />
+          <Route path="/pedidos/detalhes/:id" element={<Navigate to="/pedidos" replace />} />
+          <Route path="/pedidos/apagar/" element={<Navigate to="/pedidos" replace />} />
 
           {/* Produtos */}
           <Route path="/produtos" element={<Produtos />} />
-          <Route path="/produtos/registrar" element={<RegistrarProduto />} />
-          <Route path="/produtos/detalhes" element={<DetalhesProduto />} />
-          <Route path="/produtos/apagar" element={<ApagarProduto />} />
+          <Route path="/produtos/registrar" element={<Navigate to="/produtos" replace />} />
+          <Route path="/produtos/detalhes" element={<Navigate to="/produtos" replace />} />
+          <Route path="/produtos/apagar" element={<Navigate to="/produtos" replace />} />
 
           {/* Calendário */}
-          <Route path="/calendario/registrar" element={<RegistrarEvento />} />
-          <Route path="/calendario/detalhes" element={<DetalhesEvento />} />
-          <Route path="/calendario/apagar" element={<ApagarEvento />} />
+          <Route path="/calendario/registrar" element={<Navigate to="/calendario" replace />} />
+          <Route path="/calendario/detalhes" element={<Navigate to="/calendario" replace />} />
+          <Route path="/calendario/apagar" element={<Navigate to="/calendario" replace />} />
           <Route path="/calendario" element={<Calendario />} />
 
           {/* Outras páginas */}
@@ -126,26 +142,26 @@ function App() {
 
           {/* Fluxo de caixa */}
           <Route path="/fluxocaixa" element={<FluxoCaixa />} />
-          <Route path="/fluxocaixaregistrar" element={<FluxoCaixaRegistrar />} />
-          <Route path="/fluxocaixaentrada" element={<FluxoCaixaEntrada />} />
-          <Route path="/fluxocaixamovimentacao" element={<FluxoCaixaMovimentacao />} />
-          <Route path="/fluxocaixadespesa" element={<FluxoCaixaDespesa />} />
-          <Route path="/fluxocaixadetalhes" element={<FluxoCaixaDetalhes />} />
-          <Route path="/fluxocaixasaida" element={<FluxoCaixaSaida />} />
-          <Route path="/fluxocaixaexcluir1" element={<FluxoCaixaExcluir1 />} />
+          <Route path="/fluxocaixaregistrar" element={<Navigate to="/fluxocaixa" replace />} />
+          <Route path="/fluxocaixaentrada" element={<Navigate to="/fluxocaixa" replace />} />
+          <Route path="/fluxocaixamovimentacao" element={<Navigate to="/fluxocaixa" replace />} />
+          <Route path="/fluxocaixadespesa" element={<Navigate to="/fluxocaixa" replace />} />
+          <Route path="/fluxocaixadetalhes" element={<Navigate to="/fluxocaixa" replace />} />
+          <Route path="/fluxocaixasaida" element={<Navigate to="/fluxocaixa" replace />} />
+          <Route path="/fluxocaixaexcluir1" element={<Navigate to="/fluxocaixa" replace />} />
 
           {/* Visão geral */}
           <Route path="/visaogeral" element={<VisaoGeral />} />
-          <Route path="/metavisaogeral" element={<MetaVisaoGeral />} />
-          <Route path="/registrarmeta" element={<RegistrarMeta />} />
-          <Route path="/detalhesmeta/:id" element={<DetalhesMeta />} />
-          <Route path="/excluirmeta/:id" element={<ExcluirMeta />} />
+          <Route path="/metavisaogeral" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/registrarmeta" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/detalhesmeta/:id" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/excluirmeta/:id" element={<Navigate to="/dashboard" replace />} />
 
           {/* Produção */}
           <Route path="/producao" element={<Producao />} />
-          <Route path="/registrarproducao" element={<RegistrarProducao />} />
-          <Route path="/detalhesordem/:id" element={<DetalhesOrdem />} />
-          <Route path="/excluirordem/:id" element={<ExcluirOrdem />} />
+          <Route path="/registrarproducao" element={<Navigate to="/producao" replace />} />
+          <Route path="/detalhesordem/:id" element={<Navigate to="/producao" replace />} />
+          <Route path="/excluirordem/:id" element={<Navigate to="/producao" replace />} />
 
           {/* Configurações */}
           <Route path="/configuracoes" element={<Configuracoes />} />
@@ -153,10 +169,10 @@ function App() {
           <Route path="/dadosconfig" element={<DadosConfig />} />
           <Route path="/sistemaconfig" element={<SistemaConfig />} />
           <Route path="/segurancaconfig" element={<SegurancaConfig />} />
-          <Route path="/registrarconfig" element={<RegistrarConfig />} />
+          <Route path="/registrarconfig" element={<Navigate to="/configuracoes" replace />} />
 
           {/* Qualquer rota inválida volta para o login */}
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to={token ? "/visaogeral" : "/login"} replace />} />
         </Routes>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado,  API_URL } from "../../services/api.js";
 import { useState, useEffect } from "react";
 import "./calendario.css";
 import "./registrarEvento.css";
@@ -12,7 +12,7 @@ import Select from "../../componentes/Select/Select.jsx";
 
 const API = `${API_URL}/calendario`;
 async function requisitar(caminho = "", metodo = "GET", dados) {
-  const res = await fetch(API + caminho, { method: metodo, ...(dados ? {headers: {"Content-Type": "application/json"}, body: JSON.stringify(dados)} : {}) });
+  const res = await fetchAutenticado(API + caminho, { method: metodo, ...(dados ? {headers: {"Content-Type": "application/json"}, body: JSON.stringify(dados)} : {}) });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error || json.mensagem || "Erro no calendário.");
   return json;
@@ -186,7 +186,7 @@ for (let ano = hoje.getFullYear() - 5; ano <= hoje.getFullYear() + 50; ano++) {
       <Sidebar paginaAtiva="Calendário" />
 
       <div className="tudoMenosSidebar tudoMenosSidebarCalendario">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <div className="conteudoCalendario conteudoCalendario2">
           <div></div>

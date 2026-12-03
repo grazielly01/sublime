@@ -1,4 +1,4 @@
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado, urlDaApi,  API_URL } from "../../services/api.js";
 import { useState, useEffect } from "react";
 import "./produtos.css";
 import "./registrarProduto.css";
@@ -20,6 +20,33 @@ function useImagemTemporaria(arquivo) {
         return () => URL.revokeObjectURL(previa);
     }, [arquivo]);
     return url;
+}
+
+function ImagemProduto({ url, className, children }) {
+    const [imagem, setImagem] = useState(null);
+    useEffect(() => {
+        setImagem(null);
+        if (!url) return;
+        if (!urlDaApi(url)) { setImagem({ origem: url, valor: url }); return; }
+        const controller = new AbortController();
+        let objeto;
+        let ativo = true;
+        (async () => {
+            try {
+                const resposta = await fetchAutenticado(url, { signal: controller.signal, cache: "no-store" });
+                if (!resposta.ok) throw new Error("Imagem indisponível.");
+                const blob = await resposta.blob();
+                if (!ativo) return;
+                objeto = URL.createObjectURL(blob);
+                setImagem({ origem: url, valor: objeto });
+            } catch (erro) {
+                if (ativo) console.error("Erro ao carregar imagem:", erro.message);
+            }
+        })();
+        return () => { ativo = false; controller.abort(); if (objeto) URL.revokeObjectURL(objeto); };
+    }, [url]);
+    const valor = imagem?.origem === url ? imagem.valor : null;
+    return <div className={className} style={valor ? { backgroundImage: `url(${JSON.stringify(valor)})` } : {}}>{children}</div>;
 }
 
 function Produtos() {
@@ -82,7 +109,7 @@ function Produtos() {
             : p.imagem_produto || null
     });
     const requisicao = async (url, options) => {
-        const res = await fetch(url, options);
+        const res = await fetchAutenticado(url, options);
         const dados = await res.json().catch(() => null);
         if (!res.ok) throw new Error(dados?.error || dados?.mensagem || `Erro na API (${res.status}).`);
         if (!dados) throw new Error("Resposta inválida da API.");
@@ -196,7 +223,7 @@ function Produtos() {
             <Sidebar paginaAtiva="Produtos" />
 
             <div className="tudoMenosSidebar">
-                <Header nomeIndustria="Sweet Sunset" />
+                <Header />
 
                 <div className="conteudoProdutos conteudoProdutos2">
 
@@ -252,12 +279,9 @@ function Produtos() {
                         {!carregando && !erro && produtos.length === 0 && <p>Nenhum produto cadastrado.</p>}
                         {!carregando && !erro && produtos.filter(p => !filtroCategoria || filtroCategoria === "Todos" || p.categoria === filtroCategoria).map((produto) => (
                             <div className="cardProduto" key={produto.id}>
-                                <div
-                                    className="imagemProduto"
-                                    style={produto.imagem ? { backgroundImage: `url(${produto.imagem})` } : {}}
-                                >
+                                <ImagemProduto className="imagemProduto" url={produto.imagem}>
                                     <span className="tarjaCategoria">{produto.categoria}</span>
-                                </div>
+                                </ImagemProduto>
 
                                 <div className="infoProduto">
                                     <h2 className="nomeProduto">{produto.nome}</h2>
@@ -380,7 +404,7 @@ function Produtos() {
                                         <div className="campoDetalheModal campoImagemDetalhesModal">
                                             <label>Registrar imagem (opcional)</label>
                                             
-                                            <div className="imagemProdutoDetalhesModal" style={(previaEdicao || produtoSelecionado.imagem) ? { backgroundImage: `url(${previaEdicao || produtoSelecionado.imagem})` } : {}} />
+                                            <ImagemProduto className="imagemProdutoDetalhesModal" url={previaEdicao || produtoSelecionado.imagem} />
                                             {editandoProduto && (
                                                 <>
                                                     {/* O arquivo novo só substitui a foto antiga quando clicar em Salvar. */}

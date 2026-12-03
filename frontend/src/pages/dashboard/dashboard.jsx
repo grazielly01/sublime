@@ -8,15 +8,9 @@ import {
   salvarMetas as salvarMetasAPI,
 } from "../../services/dashboardService";
 
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado,  API_URL } from "../../services/api.js";
 const API_ESTOQUE = `${API_URL}/estoque`;
 const API_ALERTAS = `${API_URL}/alertas`;
-
-const metasPadrao = [
-  { id: "m1", titulo: "Meta de faturamento", tipo: "moeda", atual: 91000, meta: 100000 },
-  { id: "m2", titulo: "Pedidos do mês", tipo: "numero", atual: 142, meta: 160 },
-  { id: "m3", titulo: "Novos clientes B2B", tipo: "numero", atual: 7, meta: 10 },
-];
 
 const LIMITE_DE_METAS = 6;
 
@@ -1053,7 +1047,7 @@ function ModalGerenciarMetas({ metas, onSalvar, onFechar }) {
   }
 
   function restaurarPadrao() {
-    setRascunho(metasPadrao.map(paraRascunho));
+    setRascunho(metas.map(paraRascunho));
     setErros({});
   }
 
@@ -1279,7 +1273,7 @@ function ModalGerenciarMetas({ metas, onSalvar, onFechar }) {
 
           <div className="gmRodape">
             <button type="button" className="gmBotaoRestaurar" onClick={restaurarPadrao}>
-              Restaurar padrão
+              Restaurar metas salvas
             </button>
 
             <div className="gmAcoes">
@@ -1429,7 +1423,7 @@ function Dashboard() {
   const [dataFim, setDataFim] = useState("");
   const [erroPeriodo, setErroPeriodo] = useState("");
 
-  const [metas, setMetas] = useState(metasPadrao);
+  const [metas, setMetas] = useState([]);
   const [dadosDashboard, setDadosDashboard] = useState(null);
   const [insumosEstoque, setInsumosEstoque] = useState([]);
   const [alertasAPI, setAlertasAPI] = useState(null);
@@ -1445,7 +1439,7 @@ function Dashboard() {
 
   const buscarInsumosEstoque = async () => {
     try {
-      const resposta = await fetch(API_ESTOQUE);
+      const resposta = await fetchAutenticado(API_ESTOQUE);
       if (!resposta.ok) return;
       const json = await resposta.json();
       const lista = Array.isArray(json?.data)
@@ -1461,7 +1455,7 @@ function Dashboard() {
 
   const buscarAlertasAPI = async () => {
     try {
-      const resposta = await fetch(API_ALERTAS, {
+      const resposta = await fetchAutenticado(API_ALERTAS, {
         headers: { Accept: "application/json" },
       });
       if (!resposta.ok) return;
@@ -1881,7 +1875,7 @@ function Dashboard() {
       <div className="tudoDashboard">
         <Sidebar paginaAtiva="Dashboard" />
         <div className="tudoMenosSidebar">
-          <Header nomeIndustria="Sweet Sunset" />
+          <Header />
           <main className="conteudoDashboard">
             <p>Carregando Dashboard...</p>
           </main>
@@ -1895,7 +1889,7 @@ function Dashboard() {
       <div className="tudoDashboard">
         <Sidebar paginaAtiva="Dashboard" />
         <div className="tudoMenosSidebar">
-          <Header nomeIndustria="Sweet Sunset" />
+          <Header />
           <main className="conteudoDashboard">
             <p role="alert">{erroDashboard}</p>
             <button type="button" onClick={() => window.location.reload()}>
@@ -1912,7 +1906,7 @@ function Dashboard() {
       <Sidebar paginaAtiva="Dashboard" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <main className="conteudoDashboard">
           <div className="topoDashboard">
@@ -2559,15 +2553,7 @@ function Dashboard() {
             </div>
           </section>
 
-          {/* INDICADORES FINAIS */}
-          <div className="indicadoresFinaisDashboard">
-            {indicadores.map((indicador, i) => (
-              <div className="indicadorFinalDashboard" key={i}>
-                <span>{indicador.titulo}</span>
-                <strong>{indicador.valor}</strong>
-              </div>
-            ))}
-          </div>
+
         </main>
       </div>
 
