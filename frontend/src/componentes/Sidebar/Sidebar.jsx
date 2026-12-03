@@ -1,5 +1,7 @@
 import "./Sidebar.css";
 import { Link, useLocation } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { requisicaoPerfil } from "../../services/api.js";
 
 const ITENS_MENU = [
   {
@@ -29,7 +31,7 @@ const ITENS_MENU = [
     to: "/fluxocaixa",
     icone: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+        <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a2 2 0 0 0 1-1" />
         <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
       </svg>
     ),
@@ -102,6 +104,37 @@ const ITENS_MENU = [
 
 function Sidebar({ paginaAtiva = "" }) {
   const { pathname } = useLocation();
+  const [fotoUrl, setFotoUrl] = useState("");
+
+  useEffect(() => {
+    let ativo = true;
+    let versao = 0;
+
+    const carregarFoto = async () => {
+      const atual = ++versao;
+
+      try {
+        const dados = await requisicaoPerfil("/foto");
+
+        if (ativo && atual === versao) {
+          setFotoUrl(dados.foto || "");
+        }
+      } catch (error) {
+        if (ativo && atual === versao) {
+          setFotoUrl("");
+        }
+      }
+    };
+
+    carregarFoto();
+
+    window.addEventListener("sublime-perfil-alterado", carregarFoto);
+
+    return () => {
+      ativo = false;
+      window.removeEventListener("sublime-perfil-alterado", carregarFoto);
+    };
+  }, []);
 
   const ehAtivo = (item) => {
     if (paginaAtiva) {
@@ -118,11 +151,24 @@ function Sidebar({ paginaAtiva = "" }) {
           className={`itemMenu topoSidebar ${pathname === "/minhaConta" ? "itemAtivo" : ""}`}
         >
           <span className="iconeItem marcaBadge">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17.925 20.056a6 6 0 0 0-11.851.001" />
-              <circle cx="12" cy="11" r="4" />
-              <circle cx="12" cy="12" r="10" />
-            </svg>
+            {fotoUrl ? (
+              <img
+                src={fotoUrl}
+                alt="Foto de perfil"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  borderRadius: "50%"
+                }}
+              />
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17.925 20.056a6 6 0 0 0-11.851.001" />
+                <circle cx="12" cy="11" r="4" />
+                <circle cx="12" cy="12" r="10" />
+              </svg>
+            )}
           </span>
           <span id="idMinhaConta" className="textoItem marcaTitulo">
             Minha conta
@@ -154,7 +200,7 @@ function Sidebar({ paginaAtiva = "" }) {
             <span className="iconeItem">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3" />
-                <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9c.6.5 1.3.9 2 1.2L10 21h4l.6-2.6c.7-.3 1.4-.7 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z" />
+                <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5a7 7 0 0 0 .1-1.2Z" />
               </svg>
             </span>
             <span className="textoItem">Configurações</span>

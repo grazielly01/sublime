@@ -5,9 +5,7 @@ import Header from "../../componentes/Header/Header.jsx";
 import Input from "../../componentes/Input/Input.jsx";
 import Button from "../../componentes/Button/Button.jsx";
 import { motion } from "motion/react";
-import { API_URL } from "../../services/api.js";
-
-const STORAGE_FOTO_KEY = "sweet_sunset_minha_conta_foto";
+import { API_URL, requisicaoPerfil, notificarFotoPerfil } from "../../services/api.js";
 
 const IconeBonecoBranco = () => (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -25,40 +23,94 @@ function MinhaConta() {
     const [telefone, setTelefone] = useState("");
     const [cargo, setCargo] = useState("");
     const [fotoUrl, setFotoUrl] = useState("");
-    const [fotoBase64, setFotoBase64] = useState("");
+    const [ocupado, setOcupado] = useState(false);
+    const [carregandoPerfil, setCarregandoPerfil] = useState(true);
 
     useEffect(() => {
-        const fotoSalva = localStorage.getItem(STORAGE_FOTO_KEY);
-        if (fotoSalva) {
-            setFotoUrl(fotoSalva);
-            setFotoBase64(fotoSalva);
-        }
+        let ativo = true;
+
+        const carregarPerfil = async () => {
+            try {
+                const [usuario, imagem] = await Promise.all([
+                    requisicaoPerfil(),
+                    requisicaoPerfil("/foto")
+                ]);
+
+                if (!ativo) return;
+
+                setNome(usuario.nome || "");
+                setEmail(usuario.email || "");
+                setTelefone(usuario.telefone || "");
+                setCargo(usuario.cargo || "");
+                setFotoUrl(imagem.foto || "");
+            } catch (error) {
+                if (ativo) {
+                    console.error("Erro ao carregar perfil:", error);
+                }
+            } finally {
+                if (ativo) setCarregandoPerfil(false);
+            }
+        };
+
+        carregarPerfil();
+
+        return () => {
+            ativo = false;
+        };
     }, []);
 
-    const handleTrocarFoto = (e) => {
+    const handleTrocarFoto = async (e) => {
         const arquivo = e.target.files?.[0];
-        if (!arquivo) return;
+        e.target.value = "";
 
-        if (!arquivo.type.startsWith("image/")) {
-            alert("Selecione uma imagem válida (JPG, JPEG ou PNG).");
+        if (!arquivo || ocupado || carregandoPerfil) return;
+
+        if (!["image/png", "image/jpeg", "image/webp"].includes(arquivo.type)) {
+            alert("Selecione uma imagem válida (JPG, JPEG, PNG ou WEBP).");
             return;
         }
 
-        const leitor = new FileReader();
-        leitor.onload = () => {
-            const resultado = leitor.result;
-            if (typeof resultado === "string") {
-                setFotoUrl(resultado);
-                setFotoBase64(resultado);
-                try {
-                    localStorage.setItem(STORAGE_FOTO_KEY, resultado);
-                } catch {
-                    // Mantém na sessão caso exceda o limite do localStorage
-                }
-            }
-        };
-        leitor.readAsDataURL(arquivo);
-        e.target.value = "";
+        if (arquivo.size > 5 * 1024 * 1024) {
+            alert("A foto deve ter até 5 MB.");
+            return;
+        }
+
+        try {
+            setOcupado(true);
+
+            const formulario = new FormData();
+            formulario.append("foto", arquivo);
+
+            const dados = await requisicaoPerfil("/foto", "PUT", formulario);
+
+            setFotoUrl(dados.foto || "");
+            notificarFotoPerfil();
+        } catch (error) {
+            console.error("Erro ao alterar foto:", error);
+            alert(error.message);
+        } finally {
+            setOcupado(false);
+        }
+    };
+
+    const handleExcluirFoto = async () => {
+        if (ocupado || carregandoPerfil) return;
+
+        if (!window.confirm("Deseja excluir sua foto de perfil?")) return;
+
+        try {
+            setOcupado(true);
+
+            await requisicaoPerfil("/foto", "DELETE");
+
+            setFotoUrl("");
+            notificarFotoPerfil();
+        } catch (error) {
+            console.error("Erro ao excluir foto:", error);
+            alert(error.message);
+        } finally {
+            setOcupado(false);
+        }
     };
 
     const salvarUsuario = async () => {
@@ -72,17 +124,21 @@ function MinhaConta() {
                     nome,
                     email,
                     telefone,
-                    cargo,
-                    foto: fotoBase64 || null
+                    cargo
                 })
             });
 
             const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                throw new Error(dados.error || "Erro ao salvar usuário.");
+            }
+
             console.log("Dados atualizados com sucesso:", dados);
             alert("Informações salvas com sucesso!");
         } catch (error) {
             console.error("ERRO AO SALVAR USUÁRIO.", error);
-            alert("Não foi possível conectar ao servidor local, mas sua foto e dados na tela foram mantidos.");
+            alert(error.message);
         }
     };
 
@@ -103,7 +159,12 @@ function MinhaConta() {
                         <div className="abaEsquerda">
                             <div className="infosAbaEsquerda">
                                 <div className="fotinhaENome">
-                                    <div className="iconUser">
+                                    <label
+                                        className="iconUser"
+                                        htmlFor="uploadImagemMinhaConta"
+                                        style={{ cursor: ocupado || carregandoPerfil ? "default" : "pointer" }}
+                                        title="Alterar foto de perfil"
+                                    >
                                         {fotoUrl ? (
                                             <img
                                                 src={fotoUrl}
@@ -115,7 +176,7 @@ function MinhaConta() {
                                                 <IconeBonecoBranco />
                                             </div>
                                         )}
-                                    </div>
+                                    </label>
                                     <h3>{nome || "Mariana Oliveira"}</h3>
                                     <p>{cargo || "Gerente"}</p>
                                 </div>
@@ -125,17 +186,28 @@ function MinhaConta() {
                                     <p>Plano ERP Pro: Ativo</p>
                                 </div>
 
-                                <div className="alterarFoto">
+                                <div className="alterarFoto" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                                     <input
                                         className="inputAlterarFoto"
                                         type="file"
                                         id="uploadImagemMinhaConta"
                                         accept="image/png,image/jpeg,image/jpg,image/webp"
                                         onChange={handleTrocarFoto}
+                                        disabled={ocupado || carregandoPerfil}
                                     />
                                     <label htmlFor="uploadImagemMinhaConta" className="botaoAlterarFoto">
-                                        Alterar foto
+                                        {ocupado ? "Aguarde..." : carregandoPerfil ? "Carregando..." : fotoUrl ? "Alterar foto" : "Adicionar foto"}
                                     </label>
+                                    {fotoUrl && (
+                                        <button
+                                            type="button"
+                                            className="botaoAlterarFoto"
+                                            onClick={handleExcluirFoto}
+                                            disabled={ocupado || carregandoPerfil}
+                                        >
+                                            Excluir foto
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </div>

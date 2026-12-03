@@ -1,11 +1,5 @@
+PORT=3000
 
-+ PORT=3000
-+ JWT_SECRET="sublime-local-development-secret"
-+ 
-
-DATABASE_URL="mysql://usuario:senha@localhost:3306/sublime_db"
-
-metro.proxy.rlwy.net:43024
-
+JWT_SECRET="sublime-local-development-secret" (gerada pelo terminal)
 
 DATABASE_URL="mysql://root:nyYuqNkYqvbcwnHrphhfRHyDzuHlULpb@metro.proxy.rlwy.net:43024/railway"
