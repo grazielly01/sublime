@@ -1,27 +1,53 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import "./sistemaConfig.css";
+import { useLanguage } from "../../context/LanguageContext.jsx";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
 
 function SistemaConfig() {
   const navigate = useNavigate();
+  const { idioma, setIdioma, formatoData, setFormatoData, t } = useLanguage();
 
   // Estados dos modais de sistema
   const [modalIdiomaAberto, setModalIdiomaAberto] = useState(false);
   const [modalBackupAberto, setModalBackupAberto] = useState(false);
   const [modalAparenciaAberto, setModalAparenciaAberto] = useState(false);
 
-  // Estados dos campos editáveis
-  const [idioma, setIdioma] = useState("pt-BR");
-  const [formatoData, setFormatoData] = useState("DD/MM/AAAA");
+  // Estados temporários do modal de idioma e formato
+  const [idiomaTemp, setIdiomaTemp] = useState(idioma);
+  const [formatoTemp, setFormatoTemp] = useState(formatoData);
+
+  // Estados dos demais modais
   const [frequenciaBackup, setFrequenciaBackup] = useState("Diário");
   const [horarioBackup, setHorarioBackup] = useState("02:00");
   const [temaSelecionado, setTemaSelecionado] = useState("Vinho");
 
+  const abrirModalIdioma = () => {
+    setIdiomaTemp(idioma);
+    setFormatoTemp(formatoData);
+    setModalIdiomaAberto(true);
+  };
+
+  const handleSalvarIdioma = () => {
+    setIdioma(idiomaTemp);
+    setFormatoData(formatoTemp);
+    setModalIdiomaAberto(false);
+  };
+
+  const nomeTemaTraduzido = (tema) => {
+    const mapa = {
+      Claro: t("temaClaro"),
+      Rosa: t("temaRosa"),
+      Vinho: t("temaVinho"),
+      Escuro: t("temaEscuro"),
+    };
+    return mapa[tema] || tema;
+  };
+
   return (
     <div className="tudoSistemaConfig">
-      <Sidebar paginaAtiva="Configurações" />
+      <Sidebar paginaAtiva={t("configuracoes")} />
 
       <div className="tudoMenosSidebar">
         <Header nomeIndustria="Sweet Sunset" />
@@ -31,37 +57,37 @@ function SistemaConfig() {
             <button
               className="botaoVoltarSistema"
               onClick={() => navigate("/configuracoes")}
-              title="Voltar"
+              title={t("voltar")}
             >
               ←
             </button>
-            <h1 className="tituloSistemaConfig">Sistema</h1>
+            <h1 className="tituloSistemaConfig">{t("sistema")}</h1>
           </div>
 
           {/* Cards / Botões divididos para abrir os modais específicos */}
           <div className="cardsSistemaConfigLista">
             <div
               className="cardOpcaoSistema"
-              onClick={() => setModalIdiomaAberto(true)}
+              onClick={abrirModalIdioma}
             >
-              <h2>Idioma e Formato</h2>
-              <p>Idioma do sistema, formato de datas e localização...</p>
+              <h2>{t("idiomaEFormato")}</h2>
+              <p>{t("idiomaEFormatoDesc")}</p>
             </div>
 
             <div
               className="cardOpcaoSistema"
               onClick={() => setModalBackupAberto(true)}
             >
-              <h2>Backup Automático</h2>
-              <p>Frequência, horários, histórico e backup manual...</p>
+              <h2>{t("backupAutomatico")}</h2>
+              <p>{t("backupAutomaticoDesc")}</p>
             </div>
 
             <div
               className="cardOpcaoSistema"
               onClick={() => setModalAparenciaAberto(true)}
             >
-              <h2>Aparência e Cores</h2>
-              <p>Temas, paleta de cores e preferências visuais...</p>
+              <h2>{t("aparenciaECores")}</h2>
+              <p>{t("aparenciaECoresDesc")}</p>
             </div>
           </div>
         </main>
@@ -74,7 +100,7 @@ function SistemaConfig() {
         <div className="modalOverlay">
           <div className="modalConteudo" style={{ maxWidth: "650px", width: "90%", padding: "32px" }}>
             <div className="modalCabecalho" style={{ marginBottom: "20px" }}>
-              <h2 style={{ fontSize: "22px" }}>Idioma e Formato</h2>
+              <h2 style={{ fontSize: "22px" }}>{t("idiomaEFormato")}</h2>
               <button
                 type="button"
                 className="botaoFecharModal"
@@ -87,10 +113,10 @@ function SistemaConfig() {
 
             <div className="modalCorpo" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <label style={{ fontWeight: 600, fontSize: "15px" }}>Idioma do sistema:</label>
+                <label style={{ fontWeight: 600, fontSize: "15px" }}>{t("idiomaDoSistema")}</label>
                 <select
-                  value={idioma}
-                  onChange={(e) => setIdioma(e.target.value)}
+                  value={idiomaTemp}
+                  onChange={(e) => setIdiomaTemp(e.target.value)}
                   style={{ height: "46px", padding: "0 12px", borderRadius: "8px", border: "1px solid #c9939a", background: "#fff", fontSize: "15px" }}
                 >
                   <option value="pt-BR">Português (BR)</option>
@@ -99,13 +125,15 @@ function SistemaConfig() {
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <label style={{ fontWeight: 600, fontSize: "15px" }}>Formato da data:</label>
+                <label style={{ fontWeight: 600, fontSize: "15px" }}>{t("formatoDaData")}</label>
                 <select
-                  value={formatoData}
-                  onChange={(e) => setFormatoData(e.target.value)}
+                  value={formatoTemp}
+                  onChange={(e) => setFormatoTemp(e.target.value)}
                   style={{ height: "46px", padding: "0 12px", borderRadius: "8px", border: "1px solid #c9939a", background: "#fff", fontSize: "15px" }}
                 >
-                  <option value="DD/MM/AAAA">DD/MM/AAAA</option>
+                  <option value="DD/MM/AAAA">
+                    {idioma === "en-US" ? "DD/MM/YYYY" : "DD/MM/AAAA"}
+                  </option>
                   <option value="MM/DD/YYYY">MM/DD/YYYY</option>
                 </select>
               </div>
@@ -116,14 +144,14 @@ function SistemaConfig() {
                   onClick={() => setModalIdiomaAberto(false)}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontWeight: "600", fontSize: "15px" }}
                 >
-                  Cancelar
+                  {t("cancelar")}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setModalIdiomaAberto(false)}
+                  onClick={handleSalvarIdioma}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer", fontSize: "15px" }}
                 >
-                  Salvar alterações
+                  {t("salvarAlteracoes")}
                 </button>
               </div>
             </div>
@@ -138,7 +166,7 @@ function SistemaConfig() {
         <div className="modalOverlay">
           <div className="modalConteudo" style={{ maxWidth: "650px", width: "90%", padding: "32px" }}>
             <div className="modalCabecalho" style={{ marginBottom: "20px" }}>
-              <h2 style={{ fontSize: "22px" }}>Backup Automático</h2>
+              <h2 style={{ fontSize: "22px" }}>{t("backupAutomatico")}</h2>
               <button
                 type="button"
                 className="botaoFecharModal"
@@ -151,20 +179,20 @@ function SistemaConfig() {
 
             <div className="modalCorpo" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <label style={{ fontWeight: 600, fontSize: "15px" }}>Frequência do backup automático:</label>
+                <label style={{ fontWeight: 600, fontSize: "15px" }}>{t("frequenciaBackupLabel")}</label>
                 <select
                   value={frequenciaBackup}
                   onChange={(e) => setFrequenciaBackup(e.target.value)}
                   style={{ height: "46px", padding: "0 12px", borderRadius: "8px", border: "1px solid #c9939a", background: "#fff", fontSize: "15px" }}
                 >
-                  <option value="Diário">Diário</option>
-                  <option value="Semanal">Semanal</option>
-                  <option value="Mensal">Mensal</option>
+                  <option value="Diário">{t("diario")}</option>
+                  <option value="Semanal">{t("semanal")}</option>
+                  <option value="Mensal">{t("mensal")}</option>
                 </select>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <label style={{ fontWeight: 600, fontSize: "15px" }}>Horário do backup automático:</label>
+                <label style={{ fontWeight: 600, fontSize: "15px" }}>{t("horarioBackupLabel")}</label>
                 <input
                   type="time"
                   value={horarioBackup}
@@ -174,13 +202,13 @@ function SistemaConfig() {
               </div>
 
               <div style={{ padding: "16px", background: "#fff5f3", borderRadius: "8px", border: "1px solid #efc5c8", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "14px", color: "#6b5558" }}>Último backup: 25/05/2026 às 02:08</span>
+                <span style={{ fontSize: "14px", color: "#6b5558" }}>{t("ultimoBackup")}</span>
                 <button
                   type="button"
-                  onClick={() => alert("Backup realizado com sucesso!")}
+                  onClick={() => alert(t("backupSucesso"))}
                   style={{ background: "#fff", color: "#9d0926", border: "1px solid #9d0926", padding: "8px 16px", borderRadius: "8px", fontWeight: "700", cursor: "pointer", fontSize: "13px" }}
                 >
-                  Realizar agora
+                  {t("realizarAgora")}
                 </button>
               </div>
 
@@ -190,14 +218,14 @@ function SistemaConfig() {
                   onClick={() => setModalBackupAberto(false)}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontWeight: "600", fontSize: "15px" }}
                 >
-                  Cancelar
+                  {t("cancelar")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setModalBackupAberto(false)}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer", fontSize: "15px" }}
                 >
-                  Salvar alterações
+                  {t("salvarAlteracoes")}
                 </button>
               </div>
             </div>
@@ -212,7 +240,7 @@ function SistemaConfig() {
         <div className="modalOverlay">
           <div className="modalConteudo" style={{ maxWidth: "650px", width: "90%", padding: "32px" }}>
             <div className="modalCabecalho" style={{ marginBottom: "20px" }}>
-              <h2 style={{ fontSize: "22px" }}>Aparência e Cores</h2>
+              <h2 style={{ fontSize: "22px" }}>{t("aparenciaECores")}</h2>
               <button
                 type="button"
                 className="botaoFecharModal"
@@ -225,25 +253,25 @@ function SistemaConfig() {
 
             <div className="modalCorpo" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
               <p style={{ color: "#7A6E6C", fontSize: "15px" }}>
-                Selecione a combinação de cores utilizada pelo sistema (Tema atual: <strong>{temaSelecionado}</strong>):
+                {t("selecionarTemaDesc")} <strong>{nomeTemaTraduzido(temaSelecionado)}</strong>):
               </p>
 
               <div style={{ display: "flex", gap: "20px", alignItems: "center" }}>
                 <div onClick={() => setTemaSelecionado("Claro")} style={{ textAlign: "center", cursor: "pointer" }}>
                   <div style={{ width: "54px", height: "54px", borderRadius: "50%", background: "#fff5f3", border: temaSelecionado === "Claro" ? "3px solid #9d0926" : "1px solid #d5b4b8", boxShadow: "0 3px 7px rgba(0,0,0,0.08)" }} />
-                  <span style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px", display: "block" }}>Claro</span>
+                  <span style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px", display: "block" }}>{t("temaClaro")}</span>
                 </div>
                 <div onClick={() => setTemaSelecionado("Rosa")} style={{ textAlign: "center", cursor: "pointer" }}>
                   <div style={{ width: "54px", height: "54px", borderRadius: "50%", background: "#f5c6cb", border: temaSelecionado === "Rosa" ? "3px solid #9d0926" : "1px solid #d5b4b8", boxShadow: "0 3px 7px rgba(0,0,0,0.08)" }} />
-                  <span style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px", display: "block" }}>Rosa</span>
+                  <span style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px", display: "block" }}>{t("temaRosa")}</span>
                 </div>
                 <div onClick={() => setTemaSelecionado("Vinho")} style={{ textAlign: "center", cursor: "pointer" }}>
                   <div style={{ width: "54px", height: "54px", borderRadius: "50%", background: "#9d0926", border: temaSelecionado === "Vinho" ? "3px solid #9d0926" : "1px solid #d5b4b8", boxShadow: "0 3px 7px rgba(0,0,0,0.08)" }} />
-                  <span style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px", display: "block" }}>Vinho</span>
+                  <span style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px", display: "block" }}>{t("temaVinho")}</span>
                 </div>
                 <div onClick={() => setTemaSelecionado("Escuro")} style={{ textAlign: "center", cursor: "pointer" }}>
                   <div style={{ width: "54px", height: "54px", borderRadius: "50%", background: "#4a2c2a", border: temaSelecionado === "Escuro" ? "3px solid #9d0926" : "1px solid #d5b4b8", boxShadow: "0 3px 7px rgba(0,0,0,0.08)" }} />
-                  <span style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px", display: "block" }}>Escuro</span>
+                  <span style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px", display: "block" }}>{t("temaEscuro")}</span>
                 </div>
               </div>
 
@@ -253,14 +281,14 @@ function SistemaConfig() {
                   onClick={() => setModalAparenciaAberto(false)}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontWeight: "600", fontSize: "15px" }}
                 >
-                  Cancelar
+                  {t("cancelar")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setModalAparenciaAberto(false)}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer", fontSize: "15px" }}
                 >
-                  Salvar alterações
+                  {t("salvarAlteracoes")}
                 </button>
               </div>
             </div>
