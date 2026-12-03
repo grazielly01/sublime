@@ -1,52 +1,10 @@
 import "./configuracoes.css";
+import { requisicaoJson } from "../../services/api.js";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
-
-const colaboradoresIniciais = [
-  {
-    id: "c1",
-    nome: "João Carvalho Moraes",
-    cargo: "Gerente de produção",
-    salario: "R$ 5.500,00",
-    dias: "Seg à Sex",
-    horario: "Seg à Sex: 7:00 - 16:00",
-  },
-  {
-    id: "c2",
-    nome: "Amanda Ferreira Fenix",
-    cargo: "Auxiliar de limpeza",
-    salario: "R$ 2.800,00",
-    dias: "Seg à Sex",
-    horario: "Seg à Sex: 7:00 - 16:00",
-  },
-  {
-    id: "c3",
-    nome: "Sebastião Pinheiro Santos",
-    cargo: "Confeiteiro",
-    salario: "R$ 4.700,00",
-    dias: "Seg à Sex",
-    horario: "Seg à Sex: 7:00 - 13:00",
-  },
-  {
-    id: "c4",
-    nome: "Lívia Stenberg Amorim",
-    cargo: "Gerente de estoque",
-    salario: "R$ 6.300,00",
-    dias: "Seg à Sex",
-    horario: "Seg à Sex: 7:00 - 14:00",
-  },
-  {
-    id: "c5",
-    nome: "Pedro da Silva Guimarães",
-    cargo: "Gerente de pedidos",
-    salario: "R$ 5.700,00",
-    dias: "Seg à Sex",
-    horario: "Seg à Sex: 7:00 - 15:00",
-  },
-];
 
 function formatarMoedaInput(valor) {
   const digits = String(valor || "").replace(/\D/g, "");
@@ -88,6 +46,7 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
   const [horaInicio, setHoraInicio] = useState("07:00");
   const [horaFim, setHoraFim] = useState("16:00");
   const [erro, setErro] = useState("");
+  const enviando = useRef(false);
 
   const primeiroInputRef = useRef(null);
 
@@ -101,8 +60,9 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
     return () => document.removeEventListener("keydown", aoPressionarEsc);
   }, [onFechar]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (enviando.current) return;
     if (!nome.trim() || !cargo.trim() || !salario.trim()) {
       setErro("Preencha nome, cargo e salário.");
       return;
@@ -121,8 +81,8 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
       horario: `${dias}: ${formatarHoraSimples(horaInicio)} - ${formatarHoraSimples(horaFim)}`,
     };
 
-    onSalvar(novoColaborador);
-    onFechar();
+    enviando.current = true;
+    try { await onSalvar(novoColaborador); onFechar(); } catch (error) { setErro(error.message); } finally { enviando.current = false; }
   };
 
   return (
@@ -249,6 +209,7 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
   const [horaInicio, setHoraInicio] = useState(horarioInicial.inicio);
   const [horaFim, setHoraFim] = useState(horarioInicial.fim);
   const [erro, setErro] = useState("");
+  const enviando = useRef(false);
 
   const primeiroInputRef = useRef(null);
 
@@ -262,8 +223,9 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
     return () => document.removeEventListener("keydown", aoPressionarEsc);
   }, [onFechar]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (enviando.current) return;
     if (!nome.trim() || !cargo.trim() || !salario.trim()) {
       setErro("Preencha nome, cargo e salário.");
       return;
@@ -273,7 +235,8 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
       ? salario.trim()
       : formatarMoedaInput(salario) || salario.trim();
 
-    onSalvar({
+    enviando.current = true;
+    try { await onSalvar({
       ...colaborador,
       nome: nome.trim(),
       cargo: cargo.trim(),
@@ -281,7 +244,7 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
       dias,
       horario: `${dias}: ${formatarHoraSimples(horaInicio)} - ${formatarHoraSimples(horaFim)}`,
     });
-    onFechar();
+    onFechar(); } catch (error) { setErro(error.message); } finally { enviando.current = false; }
   };
 
   return (
@@ -399,9 +362,16 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
 }
 
 function ModalGerenciarColaboradores({ aberto, onFechar }) {
-  const [colaboradores, setColaboradores] = useState(colaboradoresIniciais);
+  const [colaboradores, setColaboradores] = useState([]);
   const [modalRegistrarAberto, setModalRegistrarAberto] = useState(false);
   const [colaboradorEditando, setColaboradorEditando] = useState(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    let ativo = true;
+    requisicaoJson('/auth/funcionarios').then(dados => { if (ativo) setColaboradores(dados.data); }).catch(e => { if (ativo) alert(e.message); });
+    return () => { ativo = false; };
+  }, [aberto]);
 
   const temSubModalAberto = modalRegistrarAberto || Boolean(colaboradorEditando);
 
@@ -426,14 +396,14 @@ function ModalGerenciarColaboradores({ aberto, onFechar }) {
 
   if (!aberto) return null;
 
-  const adicionarColaborador = (novo) => {
-    setColaboradores((prev) => [...prev, novo]);
+  const adicionarColaborador = async (novo) => {
+    const dados = await requisicaoJson('/auth/funcionarios', 'POST', novo);
+    setColaboradores(prev => [...prev, dados.data]);
   };
 
-  const atualizarColaborador = (editado) => {
-    setColaboradores((prev) =>
-      prev.map((item) => (item.id === editado.id ? editado : item))
-    );
+  const atualizarColaborador = async (editado) => {
+    const dados = await requisicaoJson(`/auth/funcionarios/${editado.id}`, 'PUT', editado);
+    setColaboradores(prev => prev.map(item => item.id === editado.id ? dados.data : item));
   };
 
   return createPortal(
@@ -555,7 +525,7 @@ function Configuracoes() {
       <Sidebar paginaAtiva="Configurações" />
 
       <div className="tudoMenosSidebar tudoMenosSidebarConfiguracoes">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <div className="conteudoConfiguracoes conteudoConfiguracoes2">
           <div className="topoConfiguracoes">

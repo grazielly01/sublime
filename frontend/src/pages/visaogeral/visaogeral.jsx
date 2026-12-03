@@ -1,4 +1,4 @@
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado,  API_URL } from "../../services/api.js";
 import "./visaogeral.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
@@ -27,7 +27,7 @@ function VisaoGeral() {
       consultando = true;
       try {
         const api = API_URL;
-        const resposta = await fetch(`${api}/dashboard/resumo`, { cache: "no-store" });
+        const resposta = await fetchAutenticado(`${api}/dashboard/resumo`, { cache: "no-store" });
         if (!resposta.ok) throw new Error("Erro ao buscar os indicadores.");
         const resultado = await resposta.json();
         if (!resultado.data) throw new Error("Resposta inválida do backend.");
@@ -144,7 +144,7 @@ function VisaoGeral() {
       <Sidebar paginaAtiva="Visão geral" />
 
       <div className="tudoMenosSidebar tudoMenosSidebarVisaoGeral">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <div className="conteudoVisaoGeral conteudoVisaoGeral2">
 

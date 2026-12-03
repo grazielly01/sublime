@@ -23,8 +23,7 @@ function EsqueciSenha() {
       return;
     }
 
-    setErro("");
-    setEnviado(true);
+    setErro("A recuperação por e-mail ainda não está disponível no sistema.");
   };
 
   return (
@@ -66,7 +65,7 @@ function EsqueciSenha() {
 
           <h1 className="tituloEsqueciSenha">Esqueci minha senha</h1>
           <p className="subtituloEsqueciSenha">
-            Informe o e-mail da sua conta e enviaremos as instruções para redefinir sua senha com segurança.
+            A recuperação de senha por e-mail ainda não está disponível.
           </p>
 
           {!enviado ? (

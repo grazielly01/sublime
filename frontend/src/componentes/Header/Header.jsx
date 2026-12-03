@@ -1,4 +1,5 @@
 import "./Header.css";
+import { nomeFabricaSessao } from "../../services/api.js";
 import { useNavigate } from "react-router-dom";
 
 function Header({
@@ -23,13 +24,13 @@ function Header({
         <div className="grupoMarcaHeader">
           <div className="logoIndustria">
             {logoIndustria ? (
-              <img src={logoIndustria} alt={nomeIndustria} className="imagemLogo" />
+              <img src={logoIndustria} alt={nomeFabricaSessao() || "Indústria"} className="imagemLogo" />
             ) : (
               <div className="logoVazia"></div>
             )}
           </div>
 
-          <h2 className="nomeIndustria">{nomeIndustria}</h2>
+          <h2 className="nomeIndustria">{nomeFabricaSessao() || "Indústria"}</h2>
         </div>
 
         <button

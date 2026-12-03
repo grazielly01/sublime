@@ -1,16 +1,10 @@
-import {
-  API_URL,
-  obterHeadersAutenticacao
-} from "./api.js";
+import { fetchAutenticado, API_URL } from "./api.js";
 
 const API_DASHBOARD = `${API_URL}/dashboard`;
 
 // Busca os dados do Dashboard no backend.
 export async function buscarDashboard() {
-  const resposta = await fetch(API_DASHBOARD, {
-    headers: {
-      ...obterHeadersAutenticacao()
-    },
+  const resposta = await fetchAutenticado(API_DASHBOARD, {
     cache: "no-store"
   });
 
@@ -29,11 +23,10 @@ export async function buscarDashboard() {
 
 // Salva as alterações realizadas nas metas.
 export async function salvarMetas(metas) {
-  const resposta = await fetch(`${API_DASHBOARD}/metas`, {
+  const resposta = await fetchAutenticado(`${API_DASHBOARD}/metas`, {
     method: "PUT",
     headers: {
-      "Content-Type": "application/json",
-      ...obterHeadersAutenticacao()
+      "Content-Type": "application/json"
     },
     body: JSON.stringify({ metas })
   });

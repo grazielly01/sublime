@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import "./dadosConfig.css";
+import { requisicaoJson, obterUsuarioSessao, obterToken, salvarSessao } from "../../services/api.js";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
@@ -9,43 +10,75 @@ function DadosConfig() {
   const navigate = useNavigate();
 
   // Estados dos dados da indústria
-  const [razaoSocial, setRazaoSocial] = useState("Sweet Sunset Indústria de Confeitaria LTDA");
-  const [nomeFantasia, setNomeFantasia] = useState("Sweet Sunset");
-  const [cnpj, setCnpj] = useState("12.345.678/9000-90");
-  const [inscricaoEstadual, setInscricaoEstadual] = useState("12.345.678/9000-90");
-  const [inscricaoMunicipal, setInscricaoMunicipal] = useState("12.345.678/9000-90");
-  const [dataFundacao, setDataFundacao] = useState("01/02/2021");
-  const [telefone, setTelefone] = useState("(11) 98765-4321");
-  const [email, setEmail] = useState("Contato@SweetSunset.com.br");
+  const [razaoSocial, setRazaoSocial] = useState("");
+  const [nomeFantasia, setNomeFantasia] = useState("");
+  const [cnpj, setCnpj] = useState("");
+  const [inscricaoEstadual, setInscricaoEstadual] = useState("");
+  const [inscricaoMunicipal, setInscricaoMunicipal] = useState("");
+  const [dataFundacao, setDataFundacao] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [email, setEmail] = useState("");
 
-  const [cep, setCep] = useState("01234-567");
-  const [rua, setRua] = useState("Rua da Alegria");
-  const [numero, setNumero] = useState("012");
-  const [complemento, setComplemento] = useState("-");
-  const [bairro, setBairro] = useState("Bairro da Riqueza");
-  const [cidade, setCidade] = useState("São Paulo");
-  const [estado, setEstado] = useState("SP");
+  const [cep, setCep] = useState("");
+  const [rua, setRua] = useState("");
+  const [numero, setNumero] = useState("");
+  const [complemento, setComplemento] = useState("");
+  const [bairro, setBairro] = useState("");
+  const [cidade, setCidade] = useState("");
+  const [estado, setEstado] = useState("");
 
   // Estados para controlar os modais
   const [modalCadastraisAberto, setModalCadastraisAberto] = useState(false);
   const [modalEnderecoAberto, setModalEnderecoAberto] = useState(false);
 
-  const salvarCadastrais = (e) => {
-    e.preventDefault();
-    setModalCadastraisAberto(false);
-  };
+  const [carregado, setCarregado] = useState(false);
+  const [salvando, setSalvando] = useState(false);
 
-  const salvarEndereco = (e) => {
-    e.preventDefault();
-    setModalEnderecoAberto(false);
+  const preencher = f => {
+    setRazaoSocial(f.razao_social_fabrica || "");
+    setNomeFantasia(f.nome_fabrica || "");
+    setCnpj(f.cnpj_fabrica || "");
+    setInscricaoEstadual(f.inscricao_estadual_fabrica || "");
+    setInscricaoMunicipal(f.inscricao_municipal_fabrica || "");
+    setDataFundacao(f.data_fundacao_fabrica?.slice(0,10) || "");
+    setTelefone(f.telefone_fabrica || "");
+    setEmail(f.email_fabrica || "");
+    setCep(f.cep_fabrica || "");
+    setRua(f.rua_fabrica || "");
+    setNumero(f.numero_fabrica || "");
+    setComplemento(f.complemento_fabrica || "");
+    setBairro(f.bairro_fabrica || "");
+    setCidade(f.cidade_fabrica || "");
+    setEstado(f.estado_fabrica || "");
   };
+  useEffect(() => {
+    let ativo = true;
+    requisicaoJson('/auth/fabrica').then(dados => { if (ativo) { preencher(dados.data); setCarregado(true); } }).catch(e => { if (ativo) alert(e.message); });
+    return () => { ativo = false; };
+  }, []);
+
+  const salvar = async (e, campos, fechar) => {
+    e.preventDefault();
+    if (!carregado || salvando) return;
+    setSalvando(true);
+    try {
+      const dados = await requisicaoJson('/auth/fabrica', 'PUT', campos);
+      preencher(dados.data);
+      const usuario = obterUsuarioSessao();
+      salvarSessao(obterToken(), { ...usuario, nome_fabrica_usuario: dados.data.nome_fabrica, fabrica: { ...usuario.fabrica, nome_fabrica: dados.data.nome_fabrica } });
+      fechar(false);
+    } catch (erro) { alert(erro.message); }
+    finally { setSalvando(false); }
+  };
+  const salvarCadastrais = e => salvar(e, { razao_social_fabrica: razaoSocial, nome_fabrica: nomeFantasia, cnpj_fabrica: cnpj, inscricao_estadual_fabrica: inscricaoEstadual, inscricao_municipal_fabrica: inscricaoMunicipal, data_fundacao_fabrica: dataFundacao, telefone_fabrica: telefone, email_fabrica: email }, setModalCadastraisAberto);
+  const salvarEndereco = e => salvar(e, { cep_fabrica: cep, rua_fabrica: rua, numero_fabrica: numero, complemento_fabrica: complemento, bairro_fabrica: bairro, cidade_fabrica: cidade, estado_fabrica: estado }, setModalEnderecoAberto);
 
   return (
     <div className="tudoDadosConfig">
       <Sidebar paginaAtiva="Configurações" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <main className="conteudoDadosConfig">
           <div className="topoDadosConfig">
@@ -64,7 +97,7 @@ function DadosConfig() {
           <div className="cardsDadosConfigLista">
             <div
               className="cardOpcaoDados"
-              onClick={() => setModalCadastraisAberto(true)}
+              onClick={() => carregado ? setModalCadastraisAberto(true) : alert("Dados da fábrica ainda não carregados. Atualize a página.")}
             >
               <h2>Dados cadastrais</h2>
               <p>Razão social, CNPJ, Inscrição estadual, Contatos...</p>
@@ -72,7 +105,7 @@ function DadosConfig() {
 
             <div
               className="cardOpcaoDados"
-              onClick={() => setModalEnderecoAberto(true)}
+              onClick={() => carregado ? setModalEnderecoAberto(true) : alert("Dados da fábrica ainda não carregados. Atualize a página.")}
             >
               <h2>Endereço</h2>
               <p>CEP, Rua, Número, Bairro, Cidade, Estado...</p>
@@ -107,7 +140,6 @@ function DadosConfig() {
                       type="text"
                       value={razaoSocial}
                       onChange={(e) => setRazaoSocial(e.target.value)}
-                      required
                       style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }}
                     />
                   </div>
@@ -116,8 +148,8 @@ function DadosConfig() {
                     <input
                       type="text"
                       value={nomeFantasia}
-                      onChange={(e) => setNomeFantasia(e.target.value)}
                       required
+                      onChange={(e) => setNomeFantasia(e.target.value)}
                       style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }}
                     />
                   </div>
@@ -130,7 +162,6 @@ function DadosConfig() {
                       type="text"
                       value={cnpj}
                       onChange={(e) => setCnpj(e.target.value)}
-                      required
                       style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }}
                     />
                   </div>
@@ -158,7 +189,7 @@ function DadosConfig() {
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "6px" }}>
                     <label style={{ fontWeight: 600, fontSize: "13px" }}>Data de fundação:</label>
                     <input
-                      type="text"
+                      type="date"
                       value={dataFundacao}
                       onChange={(e) => setDataFundacao(e.target.value)}
                       style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }}
@@ -193,7 +224,7 @@ function DadosConfig() {
                     Cancelar
                   </button>
                   <button
-                    type="submit"
+                    type="submit" disabled={salvando || !carregado}
                     style={{ padding: "10px 20px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer" }}
                   >
                     Salvar alterações
@@ -231,7 +262,6 @@ function DadosConfig() {
                       type="text"
                       value={cep}
                       onChange={(e) => setCep(e.target.value)}
-                      required
                       style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }}
                     />
                   </div>
@@ -241,7 +271,6 @@ function DadosConfig() {
                       type="text"
                       value={rua}
                       onChange={(e) => setRua(e.target.value)}
-                      required
                       style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }}
                     />
                   </div>
@@ -251,7 +280,6 @@ function DadosConfig() {
                       type="text"
                       value={numero}
                       onChange={(e) => setNumero(e.target.value)}
-                      required
                       style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }}
                     />
                   </div>
@@ -273,33 +301,16 @@ function DadosConfig() {
                       type="text"
                       value={bairro}
                       onChange={(e) => setBairro(e.target.value)}
-                      required
                       style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }}
                     />
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                     <label style={{ fontWeight: 600, fontSize: "13px" }}>Cidade:</label>
-                    <select
-                      value={cidade}
-                      onChange={(e) => setCidade(e.target.value)}
-                      style={{ height: "40px", padding: "0 8px", border: "1px solid #c9939a", borderRadius: "8px", background: "#fff" }}
-                    >
-                      <option value="São Paulo">São Paulo</option>
-                      <option value="Rio de Janeiro">Rio de Janeiro</option>
-                      <option value="Campinas">Campinas</option>
-                    </select>
+                    <input type="text" value={cidade} onChange={e => setCidade(e.target.value)} style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }} />
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                     <label style={{ fontWeight: 600, fontSize: "13px" }}>Estado:</label>
-                    <select
-                      value={estado}
-                      onChange={(e) => setEstado(e.target.value)}
-                      style={{ height: "40px", padding: "0 8px", border: "1px solid #c9939a", borderRadius: "8px", background: "#fff" }}
-                    >
-                      <option value="SP">SP</option>
-                      <option value="RJ">RJ</option>
-                      <option value="MG">MG</option>
-                    </select>
+                    <input type="text" value={estado} onChange={e => setEstado(e.target.value)} style={{ height: "40px", padding: "0 12px", border: "1px solid #c9939a", borderRadius: "8px" }} />
                   </div>
                 </div>
 
@@ -312,7 +323,7 @@ function DadosConfig() {
                     Cancelar
                   </button>
                   <button
-                    type="submit"
+                    type="submit" disabled={salvando || !carregado}
                     style={{ padding: "10px 20px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer" }}
                   >
                     Salvar alterações

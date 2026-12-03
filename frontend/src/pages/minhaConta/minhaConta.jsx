@@ -5,7 +5,7 @@ import Header from "../../componentes/Header/Header.jsx";
 import Input from "../../componentes/Input/Input.jsx";
 import Button from "../../componentes/Button/Button.jsx";
 import { motion } from "motion/react";
-import { API_URL, requisicaoPerfil, notificarFotoPerfil } from "../../services/api.js";
+import { requisicaoJson, requisicaoPerfil, notificarFotoPerfil, obterUsuarioSessao, obterToken, salvarSessao, nomeFabricaSessao } from "../../services/api.js";
 
 const IconeBonecoBranco = () => (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -114,32 +114,17 @@ function MinhaConta() {
     };
 
     const salvarUsuario = async () => {
+        if (ocupado || carregandoPerfil) return;
+        setOcupado(true);
         try {
-            const resposta = await fetch(`${API_URL}/usuarios`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    nome,
-                    email,
-                    telefone,
-                    cargo
-                })
-            });
-
-            const dados = await resposta.json();
-
-            if (!resposta.ok) {
-                throw new Error(dados.error || "Erro ao salvar usuário.");
-            }
-
-            console.log("Dados atualizados com sucesso:", dados);
+            const dados = await requisicaoJson('/auth/perfil', 'PUT', { nome_usuario: nome, email_usuario: email, telefone_usuario: telefone.replace(/[^0-9+]/g, '') });
+            salvarSessao(obterToken(), dados.usuario);
+            setNome(dados.usuario.nome_usuario || "");
+            setEmail(dados.usuario.email_usuario || "");
+            setTelefone(dados.usuario.telefone_usuario || "");
             alert("Informações salvas com sucesso!");
-        } catch (error) {
-            console.error("ERRO AO SALVAR USUÁRIO.", error);
-            alert(error.message);
-        }
+        } catch (error) { alert(error.message); }
+        finally { setOcupado(false); }
     };
 
     return (
@@ -147,7 +132,7 @@ function MinhaConta() {
             <Sidebar paginaAtiva="Minha conta" />
 
             <div className="tudoMenosSidebar tudoMenosSidebarMinhaConta">
-                <Header nomeIndustria="Sweet Sunset" />
+                <Header />
 
                 <div className="conteudoMinhaConta conteudoMinhaConta2">
                     <div className="cabecalhoMinhaConta">
@@ -177,13 +162,13 @@ function MinhaConta() {
                                             </div>
                                         )}
                                     </label>
-                                    <h3>{nome || "Mariana Oliveira"}</h3>
-                                    <p>{cargo || "Gerente"}</p>
+                                    <h3>{nome || "Usuário"}</h3>
+                                    <p>{cargo || ""}</p>
                                 </div>
 
                                 <div className="tarjaPlano">
-                                    <h2>Sweet Sunset Indústria</h2>
-                                    <p>Plano ERP Pro: Ativo</p>
+                                    <h2>{nomeFabricaSessao()}</h2>
+                                    <p>{obterUsuarioSessao()?.plano_usuario || "Plano não informado"}</p>
                                 </div>
 
                                 <div className="alterarFoto" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -221,7 +206,7 @@ function MinhaConta() {
                                         <label className="labelsInputs">Nome completo</label>
                                         <Input
                                             type="text"
-                                            placeholder="Mariana Oliveira Moraes"
+                                            placeholder="Nome completo"
                                             value={nome}
                                             onChange={(e) => setNome(e.target.value)}
                                         />
@@ -231,7 +216,7 @@ function MinhaConta() {
                                         <label className="labelsInputs">Email</label>
                                         <Input
                                             type="email"
-                                            placeholder="MarianaOlive077@gmail.com"
+                                            placeholder="E-mail"
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
                                         />
@@ -251,16 +236,16 @@ function MinhaConta() {
                                         <label className="labelsInputs">Cargo</label>
                                         <Input
                                             type="text"
-                                            placeholder="Gerente"
+                                            placeholder="Cargo"
                                             value={cargo}
-                                            onChange={(e) => setCargo(e.target.value)}
+                                            disabled
                                         />
                                     </div>
                                 </div>
 
                                 <div className="botoesDadosPessoais">
                                     <Button texto="Salvar" onClick={salvarUsuario} />
-                                    <Button id="buttonAlterarSenha" type="button" texto="Alterar senha" />
+                                    <Button id="buttonAlterarSenha" type="button" texto="Alterar senha" onClick={() => window.location.assign("/segurancaconfig")} />
                                 </div>
                             </div>
                         </div>

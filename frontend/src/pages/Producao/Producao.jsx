@@ -5,10 +5,10 @@ import "./excluirOrdem.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado,  API_URL } from "../../services/api.js";
 
 async function requisicao(caminho, metodo = "GET", dados) {
-  const resposta = await fetch(`${API_URL}${caminho}`, {
+  const resposta = await fetchAutenticado(`${API_URL}${caminho}`, {
     method: metodo,
     ...(dados === undefined ? {} : {
       headers: { "Content-Type": "application/json" },
@@ -204,7 +204,7 @@ export default function Producao() {
   return (
     <div className="production-page">
       <Sidebar paginaAtiva="Produção" />
-      <Header nomeIndustria="Sweet Sunset" />
+      <Header />
 
       <main>
         {/* título + botão */}

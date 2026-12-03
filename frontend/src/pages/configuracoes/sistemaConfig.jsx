@@ -24,7 +24,7 @@ function SistemaConfig() {
       <Sidebar paginaAtiva="Configurações" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <main className="conteudoSistemaConfig">
           <div className="topoSistemaConfig">
@@ -120,7 +120,7 @@ function SistemaConfig() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setModalIdiomaAberto(false)}
+                  onClick={() => alert("Essa configuração ainda não é persistida pelo sistema.")}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer", fontSize: "15px" }}
                 >
                   Salvar alterações
@@ -174,10 +174,10 @@ function SistemaConfig() {
               </div>
 
               <div style={{ padding: "16px", background: "#fff5f3", borderRadius: "8px", border: "1px solid #efc5c8", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "14px", color: "#6b5558" }}>Último backup: 25/05/2026 às 02:08</span>
+                <span style={{ fontSize: "14px", color: "#6b5558" }}>Backup pelo sistema ainda não implementado</span>
                 <button
                   type="button"
-                  onClick={() => alert("Backup realizado com sucesso!")}
+                  onClick={() => alert("O backup pelo sistema ainda não está implementado.")}
                   style={{ background: "#fff", color: "#9d0926", border: "1px solid #9d0926", padding: "8px 16px", borderRadius: "8px", fontWeight: "700", cursor: "pointer", fontSize: "13px" }}
                 >
                   Realizar agora
@@ -194,7 +194,7 @@ function SistemaConfig() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setModalBackupAberto(false)}
+                  onClick={() => alert("Essa configuração ainda não é persistida pelo sistema.")}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer", fontSize: "15px" }}
                 >
                   Salvar alterações
@@ -257,7 +257,7 @@ function SistemaConfig() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setModalAparenciaAberto(false)}
+                  onClick={() => alert("Essa configuração ainda não é persistida pelo sistema.")}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer", fontSize: "15px" }}
                 >
                   Salvar alterações

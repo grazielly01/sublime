@@ -21,7 +21,7 @@ import "./alertas.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Alert from "../../componentes/Alerts/Alerts.jsx";
-import { API_URL } from "../../services/api.js";
+import { fetchAutenticado,  API_URL } from "../../services/api.js";
 
 function Alertas() {
   const [alertas, setAlertas] = useState([]);
@@ -48,7 +48,7 @@ function Alertas() {
           ? `${API_URL}/alertas?categoria=${encodeURIComponent(categoria)}`
           : `${API_URL}/alertas`;
 
-      const response = await fetch(url, {
+      const response = await fetchAutenticado(url, {
         signal,
         headers: {
           Accept: "application/json",
@@ -91,7 +91,7 @@ function Alertas() {
   // Dispensar alerta
   const dispensarAlerta = async (id) => {
     try {
-      const response = await fetch(`${API_URL}/alertas/${encodeURIComponent(id)}`, {
+      const response = await fetchAutenticado(`${API_URL}/alertas/${encodeURIComponent(id)}`, {
         method: "DELETE",
         headers: {
           Accept: "application/json",
@@ -114,7 +114,7 @@ function Alertas() {
       <Sidebar paginaAtiva="Alertas" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <div className="conteudoAlertas conteudoAlertas2">
           <h1 className="tituloAlertas">Alertas</h1>

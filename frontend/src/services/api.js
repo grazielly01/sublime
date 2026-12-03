@@ -66,12 +66,59 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Envia o JWT somente para a API configurada do Sublime.
+export function urlDaApi(url) {
+  const destino = new URL(url, window.location.href);
+  const baseApi = new URL(API_URL, window.location.href);
+  return destino.origin === baseApi.origin &&
+    (destino.pathname === baseApi.pathname || destino.pathname.startsWith(baseApi.pathname + '/'));
+}
+
+export async function fetchAutenticado(url, options = {}) {
+  if (!urlDaApi(url)) throw new Error('Endereço da API inválido.');
+  const token = obterToken();
+  const headers = new Headers(options.headers || {});
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const resposta = await fetch(url, { cache: 'no-store', ...options, headers, redirect: 'error' });
+  if (resposta.status === 401 && token && obterToken() === token) {
+    encerrarSessao();
+    window.location.replace('/login');
+  }
+  return resposta;
+}
+
+export async function requisicaoJson(caminho, metodo = 'GET', corpo) {
+  const resposta = await fetchAutenticado(`${API_URL}${caminho}`, {
+    method: metodo,
+    ...(corpo === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }),
+    cache: 'no-store'
+  });
+  const dados = await resposta.json().catch(() => null);
+  if (!resposta.ok) throw new Error(dados?.error || dados?.mensagem || `Erro HTTP ${resposta.status}`);
+  return dados;
+}
+
+export async function autenticarConta(caminho, corpo) {
+  const resposta = await fetch(`${API_URL}/auth/${caminho}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), redirect: 'error'
+  });
+  const dados = await resposta.json().catch(() => null);
+  if (!resposta.ok) throw new Error(dados?.error || `Erro HTTP ${resposta.status}`);
+  if (!dados?.token || !dados?.usuario?.fabrica?.id_fabrica) throw new Error('Resposta de autenticação inválida.');
+  salvarSessao(dados.token, dados.usuario);
+  return dados;
+}
+
+export function nomeFabricaSessao() {
+  return obterUsuarioSessao()?.fabrica?.nome_fabrica || '';
+}
+
 export function notificarFotoPerfil() {
   window.dispatchEvent(new Event('sublime-perfil-alterado'));
 }
 
 export async function requisicaoPerfil(caminho = '', metodo = 'GET', corpo) {
-  const resposta = await fetch(`${API_URL}/usuarios/perfil${caminho}`, {
+  const resposta = await fetchAutenticado(`${API_URL}/usuarios/perfil${caminho}`, {
     method: metodo,
     headers: {
       Accept: 'application/json',

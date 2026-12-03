@@ -3,7 +3,8 @@ ESSE ARQUIVO É PARA A CRIAÇÃO DO COMPONENTE HEADER (SERÁ USADO EM TODAS AS P
 Utilizado para mostrar a logo da indústria e seu nome no topo do sistema
 */
 
-import "./Header.css"; /*Importando CSS base do Header*/
+import "./Header.css";
+import { nomeFabricaSessao } from "../../services/api.js"; /*Importando CSS base do Header*/
 
 function Header({ /*criando o componente como function*/
 
@@ -27,7 +28,7 @@ function Header({ /*criando o componente como function*/
                     
                 </div>
 
-                <h2 className="nomeIndustria">{nomeIndustria}</h2>  {/*Nome da indústria*/}
+                <h2 className="nomeIndustria">{nomeFabricaSessao() || "Indústria"}</h2>  {/*Nome da indústria*/}
                     
             </header>
         </div>

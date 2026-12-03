@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import "./segurancaConfig.css";
+import { requisicaoJson, encerrarSessao } from "../../services/api.js";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
@@ -17,31 +18,20 @@ function SegurancaConfig() {
   const [senhaAtual, setSenhaAtual] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
 
-  const [usuarios, setUsuarios] = useState([
-    { nome: "João Carvalho Moraes", ativo: true },
-    { nome: "Amanda Ferreira Fenix", ativo: true },
-    { nome: "Sebastião Pinheiro Santos", ativo: true },
-    { nome: "Lívia Stenberg Amorim", ativo: true },
-    { nome: "Pedro da Silva Guimarães", ativo: true },
-    { nome: "Mariana Oliveira Santos", ativo: true },
-    { nome: "Lucas Ferreira Costa", ativo: true },
-    { nome: "Beatriz Almeida", ativo: true },
-    { nome: "Gabriel Souza", ativo: true },
-  ]);
-
-  const [historico] = useState([
-    { acao: "Login realizado com sucesso", data: "26/05/2026 - 08:30", ip: "192.168.1.15" },
-    { acao: "Alteração de senha de segurança", data: "20/05/2026 - 14:12", ip: "192.168.1.15" },
-    { acao: "Novo usuário cadastrado (Beatriz Almeida)", data: "15/05/2026 - 10:05", ip: "192.168.1.10" },
-    { acao: "Backup manual executado", data: "10/05/2026 - 02:00", ip: "Sistema" },
-  ]);
-
-  const alternarUsuario = (index) => {
-    setUsuarios((prev) =>
-      prev.map((usuario, i) =>
-        i === index ? { ...usuario, ativo: !usuario.ativo } : usuario
-      )
-    );
+  const [usuarios, setUsuarios] = useState([]);
+  const [historico] = useState([]);
+  useEffect(() => {
+    if (!modalAcessoAberto) return;
+    let ativo = true;
+    requisicaoJson('/usuarios').then(dados => { if (ativo) setUsuarios(Array.isArray(dados) ? dados : []); }).catch(e => { if (ativo) alert(e.message); });
+    return () => { ativo = false; };
+  }, [modalAcessoAberto]);
+  const trocarSenha = async () => {
+    try {
+      await requisicaoJson('/auth/senha', 'PUT', { senha_atual: senhaAtual, nova_senha: novaSenha });
+      encerrarSessao();
+      window.location.replace('/login');
+    } catch (erro) { alert(erro.message); }
   };
 
   return (
@@ -49,7 +39,7 @@ function SegurancaConfig() {
       <Sidebar paginaAtiva="Configurações" />
 
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header />
 
         <main className="conteudoSegurancaConfig">
           <div className="topoSegurancaConfig">
@@ -114,12 +104,12 @@ function SegurancaConfig() {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px", background: "#fff5f3", borderRadius: "10px", border: "1px solid #efc5c8" }}>
                 <div>
                   <span style={{ fontWeight: 700, fontSize: "15px", display: "block" }}>Autenticação de dois fatores (2FA)</span>
-                  <span style={{ fontSize: "13px", color: "#6b5558" }}>Adicione uma camada extra de proteção à sua conta</span>
+                  <span style={{ fontSize: "13px", color: "#6b5558" }}>2FA ainda não implementado</span>
                 </div>
                 <button
                   type="button"
                   className={`toggle ${doisFatores ? "ativo" : ""}`}
-                  onClick={() => setDoisFatores(!doisFatores)}
+                  disabled title="2FA ainda não implementado"
                 >
                   <span className="bolinhaToggle"></span>
                 </button>
@@ -157,7 +147,7 @@ function SegurancaConfig() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { alert("Configurações de autenticação salvas!"); setModalAuthAberto(false); }}
+                  onClick={trocarSenha}
                   style={{ padding: "12px 24px", borderRadius: "999px", border: "none", background: "#8e1027", color: "#fff", fontWeight: "600", cursor: "pointer" }}
                 >
                   Salvar alterações
@@ -188,7 +178,7 @@ function SegurancaConfig() {
 
             <div className="modalCorpo" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               <p style={{ margin: 0, color: "#6b5558", fontSize: "14px" }}>
-                Usuários ativos no sistema — <strong>{usuarios.filter((u) => u.ativo).length}</strong> de {usuarios.length} usuários habilitados.
+                Contas cadastradas nesta fábrica: <strong>{usuarios.length}</strong>. O bloqueio individual ainda não está implementado.
               </p>
 
               <div className="listaUsuarios" style={{ maxHeight: "380px", overflowY: "auto", borderTop: "1px solid #efc5c8", marginTop: "10px" }}>
@@ -201,14 +191,7 @@ function SegurancaConfig() {
                       <span style={{ fontWeight: 500, fontSize: "15px" }}>{usuario.nome}</span>
                     </div>
 
-                    <button
-                      type="button"
-                      className={`toggle toggleUsuario ${usuario.ativo ? "ativo" : ""}`}
-                      onClick={() => alternarUsuario(index)}
-                      style={{ width: "46px", height: "25px", position: "relative", border: "none", borderRadius: "50px", background: usuario.ativo ? "#9d0926" : "#d8c3c6", cursor: "pointer" }}
-                    >
-                      <span className="bolinhaToggle" style={{ position: "absolute", top: "4px", left: usuario.ativo ? "25px" : "4px", width: "17px", height: "17px", borderRadius: "50%", background: "#fff", transition: "left 0.2s ease" }}></span>
-                    </button>
+                    <span>{usuario.cargo}</span>
                   </div>
                 ))}
               </div>
@@ -247,7 +230,7 @@ function SegurancaConfig() {
 
             <div className="modalCorpo" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               <p style={{ color: "#6b5558", fontSize: "14px" }}>
-                Registro recente de auditoria e eventos de segurança do sistema:
+                O registro de auditoria ainda não foi implementado.
               </p>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxHeight: "380px", overflowY: "auto" }}>
