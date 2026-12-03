@@ -1,8 +1,6 @@
 import axios from 'axios';
 
-const base = (
-  import.meta.env.VITE_API_URL || 'http://localhost:3000'
-).trim().replace(/\/+$/, '');
+const base = 'http://localhost:3001';
 
 // Garante que todas as chamadas passem por /api
 export const API_URL = base.endsWith('/api') ? base : `${base}/api`;
