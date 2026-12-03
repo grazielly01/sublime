@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
+import { useIndustria } from "../../context/IndustriaContext.jsx";
 
 const colaboradoresIniciais = [
   {
@@ -548,6 +549,7 @@ function ModalGerenciarColaboradores({ aberto, onFechar }) {
 
 function Configuracoes() {
   const navigate = useNavigate();
+  const { dadosIndustria } = useIndustria();
   const [modalEquipeAberto, setModalEquipeAberto] = useState(false);
 
   return (
@@ -555,7 +557,7 @@ function Configuracoes() {
       <Sidebar paginaAtiva="Configurações" />
 
       <div className="tudoMenosSidebar tudoMenosSidebarConfiguracoes">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header nomeIndustria={dadosIndustria?.nomeFantasia || "Sweet Sunset"} />
 
         <div className="conteudoConfiguracoes conteudoConfiguracoes2">
           <div className="topoConfiguracoes">
@@ -565,7 +567,6 @@ function Configuracoes() {
             </p>
           </div>
 
-          {/* Cards de configuração */}
           <div className="cardsConfiguracoes">
             <div
               className="cardConfiguracao"
