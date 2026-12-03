@@ -214,3 +214,110 @@
 div[class*="conteudo"] {
   padding-top: 0px;
 }
+
+
+/* =====================================================
+   PADRONIZAÇÃO DO FUNDO DAS PÁGINAS
+===================================================== */
+
+:root {
+  --fundo-creme-sublime: #FDEDE8;
+}
+
+/* Fundo geral, incluindo as extremidades da tela */
+
+html:has(:is(
+  .tudoVisaoGeral,
+  .tudoDashboard,
+  .tudoFluxoCaixa,
+  .tudoEstoque,
+  .tudoCalendario,
+  .tudoPedidos,
+  .tudoAlertas
+)),
+body:has(:is(
+  .tudoVisaoGeral,
+  .tudoDashboard,
+  .tudoFluxoCaixa,
+  .tudoEstoque,
+  .tudoCalendario,
+  .tudoPedidos,
+  .tudoAlertas
+)),
+#root:has(:is(
+  .tudoVisaoGeral,
+  .tudoDashboard,
+  .tudoFluxoCaixa,
+  .tudoEstoque,
+  .tudoCalendario,
+  .tudoPedidos,
+  .tudoAlertas
+)),
+.Fundo:has(:is(
+  .tudoVisaoGeral,
+  .tudoDashboard,
+  .tudoFluxoCaixa,
+  .tudoEstoque,
+  .tudoCalendario,
+  .tudoPedidos,
+  .tudoAlertas
+)) {
+  background: var(--fundo-creme-sublime) !important;
+  min-height: 100vh;
+}
+
+/* Fundo principal de cada página */
+
+.tudoVisaoGeral,
+.tudoDashboard,
+.tudoFluxoCaixa,
+.tudoEstoque,
+.tudoCalendario,
+.tudoPedidos,
+.tudoAlertas {
+  background: var(--fundo-creme-sublime) !important;
+}
+
+/* Container externo das páginas */
+
+.tudoMenosSidebar:has(:is(
+  .tudoVisaoGeral,
+  .tudoDashboard,
+  .tudoFluxoCaixa,
+  .tudoEstoque,
+  .tudoCalendario,
+  .tudoPedidos,
+  .tudoAlertas
+)) {
+  background: var(--fundo-creme-sublime) !important;
+}
+
+/* Área interna de cada página */
+
+.tudoVisaoGeral .tudoMenosSidebar,
+.tudoDashboard .tudoMenosSidebar,
+.tudoFluxoCaixa .tudoMenosSidebar,
+.tudoEstoque .tudoMenosSidebar,
+.tudoCalendario .tudoMenosSidebar,
+.tudoCalendario .tudoMenosSidebarCalendario,
+.tudoPedidos .tudoMenosSidebar,
+.tudoAlertas .tudoMenosSidebar {
+  background: var(--fundo-creme-sublime) !important;
+}
+
+/* Conteúdo abaixo do Header */
+
+.tudoVisaoGeral .conteudoVisaoGeral,
+.tudoVisaoGeral .conteudoVisaoGeral2,
+.tudoDashboard .conteudoDashboard,
+.tudoFluxoCaixa .conteudoFluxoCaixa,
+.tudoEstoque .conteudoEstoque,
+.tudoEstoque .conteudoEstoque2,
+.tudoCalendario .conteudoCalendario,
+.tudoCalendario .conteudoCalendario2,
+.tudoPedidos .conteudoPedidos,
+.tudoPedidos .conteudoPedidos2,
+.tudoAlertas .conteudoAlertas,
+.tudoAlertas .conteudoAlertas2 {
+  background: transparent !important;
+}
