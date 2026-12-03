@@ -1,13 +1,20 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import React from "react";
+import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import './index.css'
-import App from './App.jsx'
+import App from "./App.jsx";
+import { LanguageProvider } from "./context/LanguageContext.jsx";
+import "./index.css";
+import { IndustriaProvider } from "./context/IndustriaContext.jsx";
 
-createRoot(document.getElementById('root')).render(
- <StrictMode>
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <LanguageProvider>
+        <IndustriaProvider>
+        <App />
+        </IndustriaProvider>
+      </LanguageProvider>
     </BrowserRouter>
-  </StrictMode>
-)
+  </React.StrictMode>
+);

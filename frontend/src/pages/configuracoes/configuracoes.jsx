@@ -1,3 +1,4 @@
+
 import "./configuracoes.css";
 import { requisicaoJson } from "../../services/api.js";
 import { useState, useEffect, useRef } from "react";
@@ -24,13 +25,16 @@ function formatarHoraSimples(hora24) {
 
 function parseHorario(horarioStr = "", diasPadrao = "Seg à Sex") {
   const match = horarioStr.match(/^([^:]+):\s*(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/);
+
   if (!match) {
     return { dias: diasPadrao, inicio: "07:00", fim: "16:00" };
   }
+
   const padHora = (h) => {
     const [hh, mm] = h.split(":");
     return `${String(hh).padStart(2, "0")}:${mm || "00"}`;
   };
+
   return {
     dias: match[1].trim() || diasPadrao,
     inicio: padHora(match[2]),
@@ -56,13 +60,17 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
     const aoPressionarEsc = (e) => {
       if (e.key === "Escape") onFechar();
     };
+
     document.addEventListener("keydown", aoPressionarEsc);
+
     return () => document.removeEventListener("keydown", aoPressionarEsc);
   }, [onFechar]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     if (enviando.current) return;
+
     if (!nome.trim() || !cargo.trim() || !salario.trim()) {
       setErro("Preencha nome, cargo e salário.");
       return;
@@ -82,7 +90,15 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
     };
 
     enviando.current = true;
-    try { await onSalvar(novoColaborador); onFechar(); } catch (error) { setErro(error.message); } finally { enviando.current = false; }
+
+    try {
+      await onSalvar(novoColaborador);
+      onFechar();
+    } catch (error) {
+      setErro(error.message);
+    } finally {
+      enviando.current = false;
+    }
   };
 
   return (
@@ -102,6 +118,7 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
           <h2 id="tituloModalRegistrarCol" className="mcTitulo">
             Registrar novo colaborador
           </h2>
+
           <button
             type="button"
             className="mcBotaoX"
@@ -172,7 +189,9 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
                 value={horaInicio}
                 onChange={(e) => setHoraInicio(e.target.value)}
               />
+
               <span>às</span>
+
               <input
                 type="time"
                 value={horaFim}
@@ -189,6 +208,7 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
             >
               Cancelar
             </button>
+
             <button type="submit" className="mcBotaoPrimario">
               Registrar
             </button>
@@ -200,7 +220,10 @@ function ModalRegistrarColaborador({ onSalvar, onFechar }) {
 }
 
 function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
-  const horarioInicial = parseHorario(colaborador.horario, colaborador.dias || "Seg à Sex");
+  const horarioInicial = parseHorario(
+    colaborador.horario,
+    colaborador.dias || "Seg à Sex"
+  );
 
   const [nome, setNome] = useState(colaborador.nome || "");
   const [cargo, setCargo] = useState(colaborador.cargo || "");
@@ -219,13 +242,17 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
     const aoPressionarEsc = (e) => {
       if (e.key === "Escape") onFechar();
     };
+
     document.addEventListener("keydown", aoPressionarEsc);
+
     return () => document.removeEventListener("keydown", aoPressionarEsc);
   }, [onFechar]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     if (enviando.current) return;
+
     if (!nome.trim() || !cargo.trim() || !salario.trim()) {
       setErro("Preencha nome, cargo e salário.");
       return;
@@ -236,15 +263,23 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
       : formatarMoedaInput(salario) || salario.trim();
 
     enviando.current = true;
-    try { await onSalvar({
-      ...colaborador,
-      nome: nome.trim(),
-      cargo: cargo.trim(),
-      salario: salarioFormatado,
-      dias,
-      horario: `${dias}: ${formatarHoraSimples(horaInicio)} - ${formatarHoraSimples(horaFim)}`,
-    });
-    onFechar(); } catch (error) { setErro(error.message); } finally { enviando.current = false; }
+
+    try {
+      await onSalvar({
+        ...colaborador,
+        nome: nome.trim(),
+        cargo: cargo.trim(),
+        salario: salarioFormatado,
+        dias,
+        horario: `${dias}: ${formatarHoraSimples(horaInicio)} - ${formatarHoraSimples(horaFim)}`,
+      });
+
+      onFechar();
+    } catch (error) {
+      setErro(error.message);
+    } finally {
+      enviando.current = false;
+    }
   };
 
   return (
@@ -264,6 +299,7 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
           <h2 id="tituloModalEditarCol" className="mcTitulo">
             Editar colaborador
           </h2>
+
           <button
             type="button"
             className="mcBotaoX"
@@ -334,7 +370,9 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
                 value={horaInicio}
                 onChange={(e) => setHoraInicio(e.target.value)}
               />
+
               <span>às</span>
+
               <input
                 type="time"
                 value={horaFim}
@@ -351,6 +389,7 @@ function ModalEditarColaborador({ colaborador, onSalvar, onFechar }) {
             >
               Cancelar
             </button>
+
             <button type="submit" className="mcBotaoPrimario">
               Salvar alterações
             </button>
@@ -368,12 +407,24 @@ function ModalGerenciarColaboradores({ aberto, onFechar }) {
 
   useEffect(() => {
     if (!aberto) return;
+
     let ativo = true;
-    requisicaoJson('/auth/funcionarios').then(dados => { if (ativo) setColaboradores(dados.data); }).catch(e => { if (ativo) alert(e.message); });
-    return () => { ativo = false; };
+
+    requisicaoJson('/auth/funcionarios')
+      .then(dados => {
+        if (ativo) setColaboradores(dados.data);
+      })
+      .catch(e => {
+        if (ativo) alert(e.message);
+      });
+
+    return () => {
+      ativo = false;
+    };
   }, [aberto]);
 
-  const temSubModalAberto = modalRegistrarAberto || Boolean(colaboradorEditando);
+  const temSubModalAberto =
+    modalRegistrarAberto || Boolean(colaboradorEditando);
 
   useEffect(() => {
     if (!aberto) return;
@@ -386,6 +437,7 @@ function ModalGerenciarColaboradores({ aberto, onFechar }) {
         onFechar();
       }
     };
+
     document.addEventListener("keydown", aoPressionarEsc);
 
     return () => {
@@ -397,13 +449,27 @@ function ModalGerenciarColaboradores({ aberto, onFechar }) {
   if (!aberto) return null;
 
   const adicionarColaborador = async (novo) => {
-    const dados = await requisicaoJson('/auth/funcionarios', 'POST', novo);
+    const dados = await requisicaoJson(
+      '/auth/funcionarios',
+      'POST',
+      novo
+    );
+
     setColaboradores(prev => [...prev, dados.data]);
   };
 
   const atualizarColaborador = async (editado) => {
-    const dados = await requisicaoJson(`/auth/funcionarios/${editado.id}`, 'PUT', editado);
-    setColaboradores(prev => prev.map(item => item.id === editado.id ? dados.data : item));
+    const dados = await requisicaoJson(
+      `/auth/funcionarios/${editado.id}`,
+      'PUT',
+      editado
+    );
+
+    setColaboradores(prev =>
+      prev.map(item =>
+        item.id === editado.id ? dados.data : item
+      )
+    );
   };
 
   return createPortal(
@@ -426,6 +492,7 @@ function ModalGerenciarColaboradores({ aberto, onFechar }) {
             <h2 id="tituloGerenciarColaboradores" className="mcTitulo">
               Gerenciar colaboradores
             </h2>
+
             <button
               type="button"
               className="mcBotaoX"
@@ -458,20 +525,27 @@ function ModalGerenciarColaboradores({ aberto, onFechar }) {
                     <th className="mcColAcoes">Ações</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {colaboradores.map((col) => {
-                    const inicial = col.nome.trim().charAt(0).toUpperCase() || "C";
+                    const inicial =
+                      col.nome.trim().charAt(0).toUpperCase() || "C";
+
                     return (
                       <tr key={col.id}>
                         <td>
                           <div className="mcPessoa">
-                            <span className="mcAvatarLetra">{inicial}</span>
+                            <span className="mcAvatarLetra">
+                              {inicial}
+                            </span>
                             <span>{col.nome}</span>
                           </div>
                         </td>
+
                         <td>{col.cargo}</td>
                         <td>{col.salario}</td>
                         <td>{col.horario}</td>
+
                         <td className="mcColAcoes">
                           <button
                             type="button"
@@ -490,7 +564,11 @@ function ModalGerenciarColaboradores({ aberto, onFechar }) {
           </div>
 
           <div className="mcRodape">
-            <button type="button" className="mcBotaoFechar" onClick={onFechar}>
+            <button
+              type="button"
+              className="mcBotaoFechar"
+              onClick={onFechar}
+            >
               Fechar
             </button>
           </div>
@@ -530,12 +608,12 @@ function Configuracoes() {
         <div className="conteudoConfiguracoes conteudoConfiguracoes2">
           <div className="topoConfiguracoes">
             <h1 className="tituloConfiguracoes">Configurações</h1>
+
             <p className="subtituloConfiguracoes">
               Preferências da indústria e do sistema.
             </p>
           </div>
 
-          {/* Cards de configuração */}
           <div className="cardsConfiguracoes">
             <div
               className="cardConfiguracao"
@@ -570,6 +648,7 @@ function Configuracoes() {
               style={{ cursor: "pointer" }}
             >
               <h2>Segurança</h2>
+
               <p>
                 Login e autenticação, Controle de acesso, Histórico de
                 atividades, Backup e recuperação...
