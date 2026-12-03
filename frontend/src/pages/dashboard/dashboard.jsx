@@ -2559,15 +2559,7 @@ function Dashboard() {
             </div>
           </section>
 
-          {/* INDICADORES FINAIS */}
-          <div className="indicadoresFinaisDashboard">
-            {indicadores.map((indicador, i) => (
-              <div className="indicadorFinalDashboard" key={i}>
-                <span>{indicador.titulo}</span>
-                <strong>{indicador.valor}</strong>
-              </div>
-            ))}
-          </div>
+
         </main>
       </div>
 

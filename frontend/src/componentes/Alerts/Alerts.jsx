@@ -13,6 +13,8 @@ function Alert({ /*criando o componente como function*/
     onClick,     /*mantido caso algum outro lugar use onClick diretamente*/
 }) {
 
+    prioridade = String(prioridade || "baixa").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
     /*definindo algumas informações de acordo com a prioridade*/
     let cor; /*Para ser vermelho, amarelo ou cinza*/
     let icone; /*Para ser !!, ! ou ...*/
