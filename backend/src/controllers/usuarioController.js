@@ -1,8 +1,5 @@
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const prisma = require('../config/database');
-
-const JWT_SECRET = process.env.JWT_SECRET;
+const authController = require('./authController');
 
 function identificarTipoFoto(buffer) {
   if (
@@ -46,6 +43,9 @@ class UsuarioController {
   async listar(req, res) {
     try {
       const usuarios = await prisma.usuario.findMany({
+        where: {
+          id_fabrica_usuario: req.idFabrica
+        },
         orderBy: { id_usuario: 'desc' },
         select: {
           id_usuario: true,
@@ -62,110 +62,56 @@ class UsuarioController {
         cargo: usuario.cargo_usuario
       })));
     } catch (error) {
-      return res.status(500).json({ error: 'Erro ao listar usuários.', detalhes: error.message });
+      console.error('Erro ao listar usuários:', error);
+
+      return res.status(500).json({
+        error: 'Erro ao listar usuários.'
+      });
     }
   }
 
   async criar(req, res) {
-    try {
-      const { nome, email, senha, cargo } = req.body;
+    const dados = req.body || {};
 
-      if (!nome || !email || !senha) {
-        return res.status(400).json({ error: 'Nome, email e senha são obrigatórios.' });
-      }
+    req.body = {
+      ...dados,
+      nome_usuario: dados.nome_usuario ?? dados.nome,
+      telefone_usuario: dados.telefone_usuario ?? dados.telefone,
+      email_usuario: dados.email_usuario ?? dados.email,
+      senha_usuario: dados.senha_usuario ?? dados.senha,
+      cargo_usuario: dados.cargo_usuario ?? dados.cargo
+    };
 
-      const usuarioExistente = await prisma.usuario.findFirst({
-        where: { email_usuario: email },
-        select: { id_usuario: true }
-      });
-
-      if (usuarioExistente) {
-        return res.status(400).json({ error: 'Este e-mail já está cadastrado.' });
-      }
-
-      const senhaHash = await bcrypt.hash(senha, 10);
-      const novoUsuario = await prisma.usuario.create({
-        data: {
-          nome_usuario: nome,
-          email_usuario: email,
-          senha_usuario: senhaHash,
-          cargo_usuario: cargo || 'Operador'
-        },
-        select: {
-          id_usuario: true,
-          nome_usuario: true,
-          email_usuario: true,
-          cargo_usuario: true
-        }
-      });
-
-      return res.status(201).json({
-        id: novoUsuario.id_usuario,
-        nome: novoUsuario.nome_usuario,
-        email: novoUsuario.email_usuario,
-        cargo: novoUsuario.cargo_usuario
-      });
-    } catch (error) {
-      return res.status(500).json({ error: 'Erro ao criar usuário', detalhes: error.message });
-    }
+    return authController.cadastrar(req, res);
   }
 
   async login(req, res) {
-    try {
-      const { email, senha } = req.body;
+    const dados = req.body || {};
 
-      if (!JWT_SECRET || JWT_SECRET.length < 32) {
-        return res.status(500).json({ error: 'JWT_SECRET não configurado corretamente.' });
-      }
+    req.body = {
+      ...dados,
+      email_usuario: dados.email_usuario ?? dados.email,
+      senha_usuario: dados.senha_usuario ?? dados.senha
+    };
 
-      if (!email || !senha) {
-        return res.status(400).json({ error: 'Email e senha são obrigatórios.' });
-      }
-
-      const usuario = await prisma.usuario.findFirst({
-        where: { email_usuario: email },
-        select: {
-          id_usuario: true,
-          nome_usuario: true,
-          email_usuario: true,
-          cargo_usuario: true,
-          senha_usuario: true
-        }
-      });
-
-      if (!usuario || !await bcrypt.compare(senha, usuario.senha_usuario || '')) {
-        return res.status(401).json({ error: 'Credenciais inválidas.' });
-      }
-
-      const dadosUsuario = {
-        id: usuario.id_usuario,
-        nome: usuario.nome_usuario,
-        email: usuario.email_usuario,
-        cargo: usuario.cargo_usuario
-      };
-
-      const token = jwt.sign(
-        { id: usuario.id_usuario, email: usuario.email_usuario },
-        JWT_SECRET,
-        { expiresIn: '8h', algorithm: 'HS256' }
-      );
-
-      return res.json({ usuario: dadosUsuario, token });
-    } catch (error) {
-      return res.status(500).json({ error: 'Erro ao realizar login', detalhes: error.message });
-    }
+    return authController.login(req, res);
   }
 
   async perfil(req, res) {
     try {
-      const id = Number(req.usuario?.id);
+      const id = Number(req.usuario?.id_usuario);
 
       if (!Number.isSafeInteger(id) || id <= 0) {
-        return res.status(401).json({ error: 'Usuário não autenticado.' });
+        return res.status(401).json({
+          error: 'Usuário não autenticado.'
+        });
       }
 
       const usuario = await prisma.usuario.findUnique({
-        where: { id_usuario: id },
+        where: {
+          id_usuario: id,
+          id_fabrica_usuario: req.idFabrica
+        },
         select: {
           id_usuario: true,
           nome_usuario: true,
@@ -175,7 +121,11 @@ class UsuarioController {
         }
       });
 
-      if (!usuario) return res.status(404).json({ error: 'Usuário não encontrado.' });
+      if (!usuario) {
+        return res.status(404).json({
+          error: 'Usuário não encontrado.'
+        });
+      }
 
       return res.json({
         id: usuario.id_usuario,
@@ -185,14 +135,21 @@ class UsuarioController {
         cargo: usuario.cargo_usuario
       });
     } catch (error) {
-      return res.status(500).json({ error: 'Erro ao buscar perfil.', detalhes: error.message });
+      console.error('Erro ao buscar perfil:', error);
+
+      return res.status(500).json({
+        error: 'Erro ao buscar perfil.'
+      });
     }
   }
 
   async buscarFoto(req, res) {
     try {
       const usuario = await prisma.usuario.findUnique({
-        where: { id_usuario: req.usuario.id },
+        where: {
+          id_usuario: req.usuario.id_usuario,
+          id_fabrica_usuario: req.idFabrica
+        },
         select: {
           foto_usuario: true,
           tipo_foto_usuario: true
@@ -200,7 +157,9 @@ class UsuarioController {
       });
 
       if (!usuario) {
-        return res.status(404).json({ error: 'Usuário não encontrado.' });
+        return res.status(404).json({
+          error: 'Usuário não encontrado.'
+        });
       }
 
       res.set('Cache-Control', 'no-store');
@@ -210,24 +169,34 @@ class UsuarioController {
       });
     } catch (error) {
       console.error('Erro ao buscar foto:', error);
-      return res.status(500).json({ error: 'Erro ao buscar foto de perfil.' });
+
+      return res.status(500).json({
+        error: 'Erro ao buscar foto de perfil.'
+      });
     }
   }
 
   async salvarFoto(req, res) {
     try {
       if (!req.file || !req.file.buffer) {
-        return res.status(400).json({ error: 'Selecione uma foto de perfil.' });
+        return res.status(400).json({
+          error: 'Selecione uma foto de perfil.'
+        });
       }
 
       const tipo = identificarTipoFoto(req.file.buffer);
 
       if (!tipo || tipo !== req.file.mimetype) {
-        return res.status(400).json({ error: 'Envie uma imagem JPG, JPEG, PNG ou WEBP válida.' });
+        return res.status(400).json({
+          error: 'Envie uma imagem JPG, JPEG, PNG ou WEBP válida.'
+        });
       }
 
       await prisma.usuario.update({
-        where: { id_usuario: req.usuario.id },
+        where: {
+          id_usuario: req.usuario.id_usuario,
+          id_fabrica_usuario: req.idFabrica
+        },
         data: {
           foto_usuario: new Uint8Array(req.file.buffer),
           tipo_foto_usuario: tipo
@@ -248,17 +217,24 @@ class UsuarioController {
       console.error('Erro ao salvar foto:', error);
 
       if (error.code === 'P2025') {
-        return res.status(404).json({ error: 'Usuário não encontrado.' });
+        return res.status(404).json({
+          error: 'Usuário não encontrado.'
+        });
       }
 
-      return res.status(500).json({ error: 'Erro ao salvar foto de perfil.' });
+      return res.status(500).json({
+        error: 'Erro ao salvar foto de perfil.'
+      });
     }
   }
 
   async excluirFoto(req, res) {
     try {
       await prisma.usuario.update({
-        where: { id_usuario: req.usuario.id },
+        where: {
+          id_usuario: req.usuario.id_usuario,
+          id_fabrica_usuario: req.idFabrica
+        },
         data: {
           foto_usuario: null,
           tipo_foto_usuario: null
@@ -274,10 +250,14 @@ class UsuarioController {
       console.error('Erro ao excluir foto:', error);
 
       if (error.code === 'P2025') {
-        return res.status(404).json({ error: 'Usuário não encontrado.' });
+        return res.status(404).json({
+          error: 'Usuário não encontrado.'
+        });
       }
 
-      return res.status(500).json({ error: 'Erro ao excluir foto de perfil.' });
+      return res.status(500).json({
+        error: 'Erro ao excluir foto de perfil.'
+      });
     }
   }
 }

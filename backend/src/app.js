@@ -13,7 +13,6 @@ const visaoGeralRoutes = require('./routes/visaoGeralRoutes');
 const calendarioRoutes = require('./routes/calendarioRoutes');
 const produtoRoutes = require('./routes/produtoRoutes');
 
-
 const app = express();
 
 app.use(cors());
@@ -28,14 +27,7 @@ app.get('/', (req, res) => {
 // Rotas de cadastro, login e autenticação.
 app.use('/api/auth', authRoutes);
 
-// Bloqueio temporário das rotas que ainda não possuem
-// isolamento de dados por fábrica.
-app.use('/api', (req, res) => {
-  return res.status(503).json({
-    error: 'Módulo temporariamente indisponível durante a implementação multiempresa.'
-  });
-});
-
+// Módulos do sistema.
 app.use('/api/usuarios', usuarioRoutes);
 app.use('/api/estoque', estoqueRoutes);
 app.use('/api/dashboard', dashboardRoutes);

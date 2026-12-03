@@ -1,8 +1,10 @@
-
 const { Router } = require('express');
 const estoqueController = require('../controllers/estoqueController');
+const { autenticar } = require('../middlewares/autenticacaoMiddleware');
 
 const router = Router();
+
+router.use(autenticar);
 
 // Listar
 router.get('/', estoqueController.listar);

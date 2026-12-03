@@ -2,13 +2,31 @@ import "./sair.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Button from "../../componentes/Button/Button.jsx";
+import {
+  encerrarSessao,
+  obterUsuarioSessao
+} from "../../services/api.js";
 
 function Sair() {
+  const usuario = obterUsuarioSessao();
+
+  const nomeIndustria =
+    usuario?.fabrica?.nome_fabrica ||
+    usuario?.nome_fabrica_usuario ||
+    "";
+
+  const handleSair = () => {
+    encerrarSessao();
+
+    window.location.replace("/login");
+  };
+
   return (
     <div className="tudoSair">
       <Sidebar paginaAtiva="Sair" />
+
       <div className="tudoMenosSidebar">
-        <Header nomeIndustria="Sweet Sunset" />
+        <Header nomeIndustria={nomeIndustria} />
 
         <div className="conteudoSair">
           <div className="caixaConfirmacao">
@@ -31,7 +49,10 @@ function Sair() {
               </svg>
             </div>
 
-            <p className="textoConfirmacao">Tem certeza de que deseja sair?</p>
+            <p className="textoConfirmacao">
+              Tem certeza de que deseja sair?
+            </p>
+
             <p className="subtextoConfirmacao">
               Você será desconectado da sessão atual do sistema.
             </p>
@@ -40,9 +61,10 @@ function Sair() {
               <div className="botaosair">
                 <Button
                   texto="Sair"
-                  onClick={() => (window.location.href = "/login")}
+                  onClick={handleSair}
                 />
               </div>
+
               <div className="botaocancelar">
                 <Button
                   texto="Cancelar"

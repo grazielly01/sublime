@@ -1,13 +1,22 @@
 // Cria ou atualiza o evento de entrega de um pedido.
 async function sincronizarEntrega(tx, pedido) {
     const id = pedido.id_pedido;
+    const idFabrica = pedido.id_fabrica;
+
+    if (!Number.isSafeInteger(idFabrica) || idFabrica <= 0) {
+        throw new Error('A fábrica do pedido não foi identificada.');
+    }
+
     const prazo = pedido.prazo_pedido || pedido.data_entrega_pedido;
+
+    const where = {
+        id_pedido_origem: id,
+        id_fabrica: idFabrica
+    };
 
     // Pedidos cancelados ou sem prazo não aparecem no calendário.
     if (!prazo || pedido.status_pedido === 'cancelado') {
-        await tx.evento.deleteMany({
-            where: { id_pedido_origem: id }
-        });
+        await tx.evento.deleteMany({ where });
         return;
     }
 
@@ -47,12 +56,11 @@ async function sincronizarEntrega(tx, pedido) {
     // Se o evento ainda não existe, cria.
     // Se já existe, atualiza sem duplicar.
     await tx.evento.upsert({
-        where: {
-            id_pedido_origem: id
-        },
+        where,
         create: {
             ...campos,
-            id_pedido_origem: id
+            id_pedido_origem: id,
+            id_fabrica: idFabrica
         },
         update: campos
     });

@@ -66,14 +66,20 @@ function formatarMoeda(centavos) {
 
 
 // GERAÇÃO AUTOMÁTICA DOS ALERTAS
-async function gerarAlertas(categoriaFiltro = null) {
+async function gerarAlertas(idFabrica, categoriaFiltro = null) {
+  if (!Number.isSafeInteger(idFabrica) || idFabrica <= 0) {
+    throw new Error('Fábrica não identificada.');
+  }
+
   const alertas = [];
   const hoje = dataAtual();
 
   // ALERTAS DE ESTOQUE E VALIDADE
   if (!categoriaFiltro || categoriaFiltro === 'ESTOQUE') {
     const insumos = await prisma.insumos.findMany({
-      include: { categoria_insumos: true }
+      where: {
+        id_fabrica: idFabrica
+      }
     });
 
     insumos.forEach((insumo) => {
@@ -117,7 +123,14 @@ async function gerarAlertas(categoriaFiltro = null) {
   if (!categoriaFiltro || categoriaFiltro === 'PEDIDOS') {
     const pedidos = await prisma.pedido.findMany({
       include: { cliente: true },
-      where: { status_pedido: { notIn: ['entregue', 'cancelado'] } }
+      where: {
+        id_fabrica: idFabrica,
+        status_pedido: { notIn: ['entregue', 'cancelado'] },
+        OR: [
+          { cliente_pedido: null },
+          { cliente: { is: { id_fabrica: idFabrica } } }
+        ]
+      }
     });
 
     pedidos.forEach((pedido) => {
@@ -135,7 +148,11 @@ async function gerarAlertas(categoriaFiltro = null) {
 
   // ALERTAS DE PRODUÇÃO
   if (!categoriaFiltro || categoriaFiltro === 'PRODUCAO') {
-    const ordens = await prisma.ordens_producao.findMany();
+    const ordens = await prisma.ordens_producao.findMany({
+      where: {
+        id_fabrica: idFabrica
+      }
+    });
 
     ordens.forEach((ordem) => {
       const status = String(ordem.status_ordem || '').toLowerCase();
@@ -214,11 +231,13 @@ async function gerarAlertas(categoriaFiltro = null) {
 
     const inicio = new Date(`${mesAtual}-01T00:00:00.000Z`);
     const fim = new Date(inicio);
+
     fim.setUTCMonth(fim.getUTCMonth() + 1);
 
     const [entradas, saidas] = await Promise.all([
       prisma.entradas.aggregate({
         where: {
+          id_fabrica: idFabrica,
           data_entrada: {
             gte: inicio,
             lt: fim
@@ -228,8 +247,10 @@ async function gerarAlertas(categoriaFiltro = null) {
           valor_entrada: true
         }
       }),
+
       prisma.saidas.aggregate({
         where: {
+          id_fabrica: idFabrica,
           data_saida: {
             gte: inicio,
             lt: fim
@@ -295,11 +316,16 @@ class AlertasController {
         ? categoria.toUpperCase()
         : null;
 
-      const alertas = await gerarAlertas(categoriaFiltro);
+      const alertas = await gerarAlertas(
+        req.idFabrica,
+        categoriaFiltro
+      );
 
-      // Busca os alertas que já foram dispensados
+      // Busca os alertas que já foram dispensados pela fábrica.
       const dispensados = await prisma.$queryRaw`
-        SELECT id_alerta FROM alertas_dispensados
+        SELECT id_alerta
+        FROM alertas_dispensados
+        WHERE id_fabrica = ${req.idFabrica}
       `;
 
       const idsDispensados = new Set(
@@ -311,10 +337,17 @@ class AlertasController {
         (!categoriaFiltro || alerta.categoria === categoriaFiltro)
       );
 
-      return res.json({ total: resultado.length, data: resultado });
+      return res.json({
+        total: resultado.length,
+        data: resultado
+      });
+
     } catch (error) {
       console.error('Erro ao listar alertas:', error);
-      return res.status(500).json({ error: 'Erro ao carregar alertas do banco de dados.' });
+
+      return res.status(500).json({
+        error: 'Erro ao carregar alertas do banco de dados.'
+      });
     }
   }
 
@@ -339,7 +372,10 @@ class AlertasController {
         });
       }
 
-      const alertas = await gerarAlertas(categoria);
+      const alertas = await gerarAlertas(
+        req.idFabrica,
+        categoria
+      );
 
       // Caso a condição já não exista, o alerta não precisa mais ser exibido
       const existe = alertas.some(alerta => String(alerta.id) === id);
@@ -349,16 +385,18 @@ class AlertasController {
       }
 
       await prisma.$executeRaw`
-        INSERT INTO alertas_dispensados (id_alerta)
-        VALUES (${id})
+        INSERT INTO alertas_dispensados (id_fabrica, id_alerta)
+        VALUES (${req.idFabrica}, ${id})
         ON DUPLICATE KEY UPDATE id_alerta = id_alerta
       `;
 
       return res.json({
         mensagem: 'Alerta dispensado com sucesso.'
       });
+
     } catch (error) {
       console.error('Erro ao dispensar alerta:', error);
+
       return res.status(500).json({
         error: 'Não foi possível dispensar o alerta.'
       });

@@ -14,7 +14,11 @@ model categoria_evento {
 model categoria_insumos {
   id_categoria_insumos   Int       @id @default(autoincrement())
   nome_categoria_insumos String?   @db.VarChar(60)
+  id_fabrica             Int?
+  fabrica                fabrica?  @relation(fields: [id_fabrica], references: [id_fabrica], onDelete: Restrict, map: "fk_categoria_insumos_fabrica")
   insumos                insumos[]
+
+  @@index([id_fabrica], map: "fk_categoria_insumos_fabrica")
 }
 
 model cliente {
@@ -83,6 +87,7 @@ model fabrica {
   estado_fabrica              String?               @db.Char(2)
   senha_fabrica               String?               @db.VarChar(255)
   alertas_dispensados         alertas_dispensados[]
+  categoria_insumos           categoria_insumos[]
   cliente                     cliente[]
   entradas                    entradas[]
   evento                      evento[]
@@ -291,12 +296,12 @@ model usuario {
 }
 
 model alertas_dispensados {
-  id_alerta     String   @id
+  id_alerta     String
   dispensado_em DateTime @default(now()) @db.Timestamp(0)
-  id_fabrica    Int?
-  fabrica       fabrica? @relation(fields: [id_fabrica], references: [id_fabrica], onDelete: Restrict, map: "fk_alertas_dispensados_fabrica")
+  id_fabrica    Int
+  fabrica       fabrica  @relation(fields: [id_fabrica], references: [id_fabrica], map: "fk_alertas_dispensados_fabrica")
 
-  @@index([id_fabrica], map: "fk_alertas_dispensados_fabrica")
+  @@id([id_fabrica, id_alerta])
 }
 
 enum funcionarios_turno_funcionario {

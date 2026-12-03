@@ -1,7 +1,11 @@
 const { Router } = require('express');
 const multer = require('multer');
 const produtoController = require('../controllers/produtoController');
+const { autenticar } = require('../middlewares/autenticacaoMiddleware');
+
 const router = Router();
+
+router.use(autenticar);
 
 // A foto fica na memória apenas durante o envio.
 // O armazenamento definitivo é no MySQL.

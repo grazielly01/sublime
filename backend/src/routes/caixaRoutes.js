@@ -1,7 +1,10 @@
 const { Router } = require('express');
 const caixaController = require('../controllers/caixaController');
+const { autenticar } = require('../middlewares/autenticacaoMiddleware');
 
 const router = Router();
+
+router.use(autenticar);
 
 router.get('/', caixaController.getAll);
 
