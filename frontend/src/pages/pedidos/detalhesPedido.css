@@ -174,3 +174,33 @@
     width: 100%;
   }
 }
+
+
+
+
+
+/* Ícone dentro do campo de Prazo */
+.inputComIcone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.inputComIcone svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: #8e1027;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.inputComIcone .input,
+.inputComIcone input {
+  padding-left: 40px !important;
+}
