@@ -2,12 +2,14 @@ import "./sair.css";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import Button from "../../componentes/Button/Button.jsx";
+import { useNavigate } from "react-router-dom";
 import {
   encerrarSessao,
   obterUsuarioSessao
 } from "../../services/api.js";
 
 function Sair() {
+  const navigate = useNavigate();
   const usuario = obterUsuarioSessao();
 
   const nomeIndustria =
@@ -17,8 +19,7 @@ function Sair() {
 
   const handleSair = () => {
     encerrarSessao();
-
-    window.location.replace("/login");
+    navigate("/login", { replace: true });
   };
 
   return (
