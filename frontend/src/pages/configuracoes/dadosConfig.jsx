@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import "./dadosConfig.css";
-import { requisicaoJson, obterUsuarioSessao, obterToken, salvarSessao } from "../../services/api.js";
+import useLogoFabrica from "../../services/useLogoFabrica.js";
+import { API_URL, fetchAutenticado, requisicaoJson, obterUsuarioSessao, obterToken, salvarSessao } from "../../services/api.js";
 import Sidebar from "../../componentes/Sidebar/Sidebar.jsx";
 import Header from "../../componentes/Header/Header.jsx";
 import { useNavigate } from "react-router-dom";
@@ -8,6 +9,27 @@ import { motion } from "motion/react";
 
 function DadosConfig() {
   const navigate = useNavigate();
+  const logoFabrica = useLogoFabrica();
+  const [arquivoLogo, setArquivoLogo] = useState(null);
+  const [previaLogo, setPreviaLogo] = useState(null);
+
+  useEffect(() => {
+    if (!arquivoLogo) { setPreviaLogo(null); return; }
+    const url = URL.createObjectURL(arquivoLogo);
+    setPreviaLogo(url);
+    return () => URL.revokeObjectURL(url);
+  }, [arquivoLogo]);
+
+  const selecionarLogo = e => {
+    const arquivo = e.target.files?.[0];
+    e.target.value = "";
+    if (!arquivo) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(arquivo.type) || arquivo.size > 5 * 1024 * 1024 || !arquivo.size) {
+      alert("Selecione uma imagem PNG, JPG, JPEG ou WebP de até 5 MB.");
+      return;
+    }
+    setArquivoLogo(arquivo);
+  };
 
   // Estados dos dados da indústria
   const [razaoSocial, setRazaoSocial] = useState("");
@@ -33,8 +55,10 @@ function DadosConfig() {
 
   const [carregado, setCarregado] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const dadosSalvos = useRef(null);
 
   const preencher = f => {
+    dadosSalvos.current = f;
     setRazaoSocial(f.razao_social_fabrica || "");
     setNomeFantasia(f.nome_fabrica || "");
     setCnpj(f.cnpj_fabrica || "");
@@ -57,20 +81,59 @@ function DadosConfig() {
     return () => { ativo = false; };
   }, []);
 
-  const salvar = async (e, campos, fechar) => {
+  const fecharCadastrais = () => {
+    if (salvando) return;
+    setArquivoLogo(null);
+    setModalCadastraisAberto(false);
+  };
+
+  const aplicarDadosSalvos = dados => {
+    preencher(dados.data);
+    const usuario = obterUsuarioSessao();
+    salvarSessao(obterToken(), { ...usuario, nome_fabrica_usuario: dados.data.nome_fabrica, fabrica: { ...usuario.fabrica, nome_fabrica: dados.data.nome_fabrica } });
+  };
+
+  const salvar = async (e, campos, fechar, logo = null) => {
     e.preventDefault();
     if (!carregado || salvando) return;
     setSalvando(true);
+    let salvouCadastro = false;
     try {
-      const dados = await requisicaoJson('/auth/fabrica', 'PUT', campos);
-      preencher(dados.data);
-      const usuario = obterUsuarioSessao();
-      salvarSessao(obterToken(), { ...usuario, nome_fabrica_usuario: dados.data.nome_fabrica, fabrica: { ...usuario.fabrica, nome_fabrica: dados.data.nome_fabrica } });
+      // Se apenas a logo mudou, não envia os dados cadastrais novamente.
+      const alterouCadastro = Object.entries(campos).some(([chave, valor]) => {
+        const anterior = dadosSalvos.current?.[chave];
+        return valor !== (chave === 'data_fundacao_fabrica'
+          ? anterior?.slice(0, 10) || ""
+          : anterior || "");
+      });
+
+      if (!logo || alterouCadastro) {
+        const dados = await requisicaoJson('/auth/fabrica', 'PUT', campos);
+        aplicarDadosSalvos(dados);
+        salvouCadastro = true;
+      }
+
+      if (logo) {
+        // Envia os bytes da imagem diretamente, sem FormData.
+        const resposta = await fetchAutenticado(`${API_URL}/auth/fabrica/logo`, {
+          method: "PUT",
+          headers: { "Content-Type": logo.type },
+          body: logo
+        });
+        const dados = await resposta.json().catch(() => null);
+        if (!resposta.ok) throw new Error(dados?.error || `Erro HTTP ${resposta.status}`);
+        aplicarDadosSalvos(dados);
+        setArquivoLogo(null);
+        window.dispatchEvent(new Event("sublime-logo-fabrica-alterada"));
+      }
       fechar(false);
-    } catch (erro) { alert(erro.message); }
-    finally { setSalvando(false); }
+    } catch (erro) {
+      alert(salvouCadastro && logo
+        ? `Dados cadastrais salvos, mas não foi possível salvar a logo: ${erro.message}`
+        : erro.message);
+    } finally { setSalvando(false); }
   };
-  const salvarCadastrais = e => salvar(e, { razao_social_fabrica: razaoSocial, nome_fabrica: nomeFantasia, cnpj_fabrica: cnpj, inscricao_estadual_fabrica: inscricaoEstadual, inscricao_municipal_fabrica: inscricaoMunicipal, data_fundacao_fabrica: dataFundacao, telefone_fabrica: telefone, email_fabrica: email }, setModalCadastraisAberto);
+  const salvarCadastrais = e => salvar(e, { razao_social_fabrica: razaoSocial, nome_fabrica: nomeFantasia, cnpj_fabrica: cnpj, inscricao_estadual_fabrica: inscricaoEstadual, inscricao_municipal_fabrica: inscricaoMunicipal, data_fundacao_fabrica: dataFundacao, telefone_fabrica: telefone, email_fabrica: email }, setModalCadastraisAberto, arquivoLogo);
   const salvarEndereco = e => salvar(e, { cep_fabrica: cep, rua_fabrica: rua, numero_fabrica: numero, complemento_fabrica: complemento, bairro_fabrica: bairro, cidade_fabrica: cidade, estado_fabrica: estado }, setModalEnderecoAberto);
 
   return (
@@ -125,7 +188,7 @@ function DadosConfig() {
               <button
                 type="button"
                 className="botaoFecharModal"
-                onClick={() => setModalCadastraisAberto(false)}
+                onClick={fecharCadastrais}
               >
                 &times;
               </button>
@@ -133,6 +196,30 @@ function DadosConfig() {
 
             <div className="modalCorpo">
               <form onSubmit={salvarCadastrais} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <label htmlFor="logoFabrica" style={{ fontWeight: 600, fontSize: "13px" }}>Logo da indústria:</label>
+                  <div style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
+                    <label htmlFor="logoFabrica" style={{ width: "120px", height: "120px", boxSizing: "border-box", border: "1.5px dashed #c9939a", borderRadius: "12px", background: "#fff5f5", color: "#8e1027", cursor: salvando ? "default" : "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "8px", overflow: "hidden", position: "relative" }}>
+                      {previaLogo || logoFabrica ? (
+                        <img src={previaLogo || logoFabrica} alt="Logo da indústria" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                      ) : (
+                        <>
+                          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4" />
+                          </svg>
+                          <span style={{ fontSize: "12px", fontWeight: 600 }}>Anexar imagem</span>
+                        </>
+                      )}
+                      <input id="logoFabrica" type="file" accept="image/png,image/jpeg,image/webp" onChange={selecionarLogo} disabled={salvando} style={{ position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", cursor: "inherit" }} aria-label="Anexar logo da indústria" />
+                    </label>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "5px", color: "#76565d", fontSize: "12px", maxWidth: "360px" }}>
+                      <strong style={{ color: "#8e1027" }}>{arquivoLogo ? arquivoLogo.name : logoFabrica ? "Clique na imagem para trocar a logo" : "Selecione a logo da sua fábrica"}</strong>
+                      <span>PNG, JPG, JPEG ou WebP — até 5 MB.</span>
+                      <span>A imagem será aplicada ao menu superior ao salvar.</span>
+                    </div>
+                  </div>
+                </div>
+
                 <div style={{ display: "flex", gap: "16px" }}>
                   <div style={{ flex: 2, display: "flex", flexDirection: "column", gap: "6px" }}>
                     <label style={{ fontWeight: 600, fontSize: "13px" }}>Razão social:</label>
@@ -218,7 +305,7 @@ function DadosConfig() {
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "16px" }}>
                   <button
                     type="button"
-                    onClick={() => setModalCadastraisAberto(false)}
+                    onClick={fecharCadastrais}
                     style={{ padding: "10px 20px", borderRadius: "999px", border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontWeight: "600" }}
                   >
                     Cancelar

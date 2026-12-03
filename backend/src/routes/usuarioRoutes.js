@@ -1,58 +1,81 @@
-const { Router } = require('express');
+const express = require('express');
+const { Router } = express;
 const usuarioController = require('../controllers/usuarioController');
-const senhaAut = require('../senhas/senhaAut');
-const multer = require('multer');
+const { autenticar } = require('../middlewares/autenticacaoMiddleware');
 
 const routes = Router();
 
-const uploadFoto = multer({
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 5 * 1024 * 1024,
-    files: 1,
-    fields: 0
-  },
-  fileFilter: (req, file, cb) => {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
-      return cb(new Error('Selecione uma imagem JPG, JPEG, PNG ou WEBP.'));
-    }
+const tiposFoto = [
+  'image/jpeg',
+  'image/png',
+  'image/webp'
+];
 
-    cb(null, true);
-  }
-}).single('foto');
+const lerFoto = express.raw({
+  type: tiposFoto,
+  limit: 5 * 1024 * 1024,
+  inflate: false
+});
 
 function receberFoto(req, res, next) {
-  uploadFoto(req, res, (erro) => {
+  const tipo = req.is(tiposFoto);
+
+  if (!tipo) {
+    return res.status(415).json({
+      error: 'Selecione uma imagem JPG, JPEG, PNG ou WEBP.'
+    });
+  }
+
+  lerFoto(req, res, (erro) => {
     if (erro) {
-      return res.status(erro.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
-        error: erro.code === 'LIMIT_FILE_SIZE'
+      return res.status(erro.status === 413 ? 413 : 400).json({
+        error: erro.status === 413
           ? 'A foto deve ter até 5 MB.'
-          : erro.message
+          : 'Não foi possível receber a foto.'
       });
     }
+
+    if (!Buffer.isBuffer(req.body) || !req.body.length) {
+      return res.status(400).json({
+        error: 'Nenhuma foto foi recebida.'
+      });
+    }
+
+    req.file = {
+      buffer: req.body,
+      mimetype: tipo
+    };
+
+    req.body = {};
 
     next();
   });
 }
 
-// ROTAS PÚBLICAS (Não exigem autenticação)
+// ROTAS PÚBLICAS
 
-// Rota para fazer login (retorna o token JWT)
 routes.post('/login', usuarioController.login);
-
-// Rota para criar/cadastrar um novo usuário
 routes.post('/', usuarioController.criar);
 
-// ROTAS PROTEGIDAS (Exigem autenticação)
+// ROTAS PROTEGIDAS
 
-// Rota para listar os usuários da mesma fábrica
-routes.get('/', senhaAut, usuarioController.listar);
+routes.get('/', autenticar, usuarioController.listar);
 
-// Rota para buscar o perfil do usuário autenticado
-routes.get('/perfil', senhaAut, usuarioController.perfil);
+routes.get('/perfil', autenticar, usuarioController.perfil);
 
-routes.get('/perfil/foto', senhaAut, usuarioController.buscarFoto);
-routes.put('/perfil/foto', senhaAut, receberFoto, usuarioController.salvarFoto);
-routes.delete('/perfil/foto', senhaAut, usuarioController.excluirFoto);
+routes.get('/perfil/foto', autenticar, usuarioController.buscarFoto);
+
+routes.put(
+  '/perfil/foto',
+  autenticar,
+  receberFoto,
+  usuarioController.salvarFoto
+);
+
+routes.delete(
+  '/perfil/foto',
+  autenticar,
+  usuarioController.excluirFoto
+);
 
 module.exports = routes;

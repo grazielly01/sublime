@@ -1,3 +1,4 @@
+
 const prisma = require('../config/database');
 const { evento_categoria_evento } = require('@prisma/client');
 
@@ -197,14 +198,35 @@ class CalendarioController {
         });
       }
 
-      const atualizado = await prisma.evento.update({
-        where: {
-          id_evento: id,
-          id_fabrica: req.idFabrica,
-          id_pedido_origem: null
-        },
-        data
+      // Atualiza somente o evento manual da fábrica autenticada.
+      const atualizado = await prisma.$transaction(async tx => {
+        const resultado = await tx.evento.updateMany({
+          where: {
+            id_evento: id,
+            id_fabrica: req.idFabrica,
+            id_pedido_origem: null
+          },
+          data
+        });
+
+        if (resultado.count === 0) {
+          return null;
+        }
+
+        return tx.evento.findFirst({
+          where: {
+            id_evento: id,
+            id_fabrica: req.idFabrica,
+            id_pedido_origem: null
+          }
+        });
       });
+
+      if (!atualizado) {
+        return res.status(404).json({
+          error: 'Evento não encontrado.'
+        });
+      }
 
       return res.json(evento(atualizado));
 
@@ -242,13 +264,20 @@ class CalendarioController {
         });
       }
 
-      await prisma.evento.delete({
+      // Exclui somente o evento manual da fábrica autenticada.
+      const resultado = await prisma.evento.deleteMany({
         where: {
           id_evento: id,
           id_fabrica: req.idFabrica,
           id_pedido_origem: null
         }
       });
+
+      if (resultado.count === 0) {
+        return res.status(404).json({
+          error: 'Evento não encontrado.'
+        });
+      }
 
       return res.json({
         mensagem: 'Evento excluído.'

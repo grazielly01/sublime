@@ -70,42 +70,86 @@ api.interceptors.request.use((config) => {
 export function urlDaApi(url) {
   const destino = new URL(url, window.location.href);
   const baseApi = new URL(API_URL, window.location.href);
+
   return destino.origin === baseApi.origin &&
-    (destino.pathname === baseApi.pathname || destino.pathname.startsWith(baseApi.pathname + '/'));
+    (destino.pathname === baseApi.pathname ||
+      destino.pathname.startsWith(baseApi.pathname + '/'));
 }
 
 export async function fetchAutenticado(url, options = {}) {
-  if (!urlDaApi(url)) throw new Error('Endereço da API inválido.');
+  if (!urlDaApi(url)) {
+    throw new Error('Endereço da API inválido.');
+  }
+
   const token = obterToken();
   const headers = new Headers(options.headers || {});
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  const resposta = await fetch(url, { cache: 'no-store', ...options, headers, redirect: 'error' });
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const resposta = await fetch(url, {
+    cache: 'no-store',
+    ...options,
+    headers,
+    redirect: 'error'
+  });
+
   if (resposta.status === 401 && token && obterToken() === token) {
     encerrarSessao();
     window.location.replace('/login');
   }
+
   return resposta;
 }
 
 export async function requisicaoJson(caminho, metodo = 'GET', corpo) {
   const resposta = await fetchAutenticado(`${API_URL}${caminho}`, {
     method: metodo,
-    ...(corpo === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }),
+    ...(corpo === undefined ? {} : {
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(corpo)
+    }),
     cache: 'no-store'
   });
+
   const dados = await resposta.json().catch(() => null);
-  if (!resposta.ok) throw new Error(dados?.error || dados?.mensagem || `Erro HTTP ${resposta.status}`);
+
+  if (!resposta.ok) {
+    throw new Error(
+      dados?.error ||
+      dados?.mensagem ||
+      `Erro HTTP ${resposta.status}`
+    );
+  }
+
   return dados;
 }
 
 export async function autenticarConta(caminho, corpo) {
   const resposta = await fetch(`${API_URL}/auth/${caminho}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), redirect: 'error'
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(corpo),
+    redirect: 'error'
   });
+
   const dados = await resposta.json().catch(() => null);
-  if (!resposta.ok) throw new Error(dados?.error || `Erro HTTP ${resposta.status}`);
-  if (!dados?.token || !dados?.usuario?.fabrica?.id_fabrica) throw new Error('Resposta de autenticação inválida.');
+
+  if (!resposta.ok) {
+    throw new Error(dados?.error || `Erro HTTP ${resposta.status}`);
+  }
+
+  if (!dados?.token || !dados?.usuario?.fabrica?.id_fabrica) {
+    throw new Error('Resposta de autenticação inválida.');
+  }
+
   salvarSessao(dados.token, dados.usuario);
+
   return dados;
 }
 
@@ -118,20 +162,32 @@ export function notificarFotoPerfil() {
 }
 
 export async function requisicaoPerfil(caminho = '', metodo = 'GET', corpo) {
-  const resposta = await fetchAutenticado(`${API_URL}/usuarios/perfil${caminho}`, {
-    method: metodo,
-    headers: {
-      Accept: 'application/json',
-      ...obterHeadersAutenticacao()
-    },
-    ...(corpo === undefined ? {} : { body: corpo }),
-    cache: 'no-store'
-  });
+  const headers = {
+    Accept: 'application/json',
+    ...obterHeadersAutenticacao()
+  };
 
-  const dados = await resposta.json();
+  // Envia diretamente os bytes da foto.
+  if (corpo instanceof Blob) {
+    headers['Content-Type'] = corpo.type;
+  }
+
+  const resposta = await fetchAutenticado(
+    `${API_URL}/usuarios/perfil${caminho}`,
+    {
+      method: metodo,
+      headers,
+      ...(corpo === undefined ? {} : { body: corpo }),
+      cache: 'no-store'
+    }
+  );
+
+  const dados = await resposta.json().catch(() => null);
 
   if (!resposta.ok) {
-    throw new Error(dados.error || 'Erro ao acessar o perfil.');
+    throw new Error(
+      dados?.error || 'Erro ao acessar o perfil.'
+    );
   }
 
   return dados;

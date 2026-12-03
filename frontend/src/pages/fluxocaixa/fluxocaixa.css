@@ -1432,3 +1432,197 @@
   background: #e03a58;
   display: inline-block;
 }
+
+/* =====================================================
+   MODAIS DE CADASTRO DE ENTRADAS E SAÍDAS
+===================================================== */
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  padding: 2px 2px 4px;
+  box-shadow: none;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) :is(.linhaFormRegistrar, .linhaFormEntrada) {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .colunas4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.modalCorpo .formFluxoCaixaRegistrar .colunas2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) label:not(.areaUpload) {
+  display: block;
+  min-width: 0;
+  font: 600 13px/1.5 "Inter", sans-serif;
+  color: #241416;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .obrigatorio {
+  display: inline;
+  color: #9d0926;
+  margin-left: 3px;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) :is(input:not([type="file"]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid #e5bfc5;
+  border-radius: 8px;
+  background: #fff;
+  color: #241416;
+  font: 400 14px/1.4 "Inter", sans-serif;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) label > :is(input:not([type="file"]), select, textarea, .wrapperInput, .areaUpload) {
+  margin-top: 6px;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) :is(input, textarea)::placeholder {
+  color: #a38d91;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) :is(input, select, textarea):focus {
+  border-color: #9d0926;
+  box-shadow: 0 0 0 3px rgba(157, 9, 38, .10);
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) select {
+  appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238e0d24' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  cursor: pointer;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .wrapperInput {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) :is(.campoValor, .campoData) .wrapperInput input {
+  padding-left: 36px;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .prefixoValor,
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .campoData .wrapperInput svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #8e0d24;
+  pointer-events: none;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .campoData .wrapperInput svg {
+  width: 16px;
+  height: 16px;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) input:disabled {
+  background: #f8f4f4;
+  color: #89777b;
+  cursor: not-allowed;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .areaUpload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px 16px;
+  border: 1px dashed #e6b5be;
+  border-radius: 10px;
+  background: #fff0f2;
+  text-align: center;
+  cursor: default;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .areaUpload svg {
+  width: 22px;
+  height: 22px;
+  color: #870b22;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .areaUpload span {
+  font: 400 13px/1.5 "Inter", sans-serif;
+  color: #76565d;
+}
+
+.modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) .areaUpload input[type="file"] {
+  display: none;
+}
+
+.modalCorpo :is(.acoesFluxoCaixaRegistrar, .acoesFluxoCaixaEntrada) {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #f0e3e5;
+  margin-top: 0;
+}
+
+.modalCorpo :is(.acoesFluxoCaixaRegistrar, .acoesFluxoCaixaEntrada) button {
+  min-height: 42px;
+  min-width: 112px;
+  padding: 10px 22px;
+  border-radius: 8px;
+  font: 600 13px "Inter", sans-serif;
+  cursor: pointer;
+}
+
+.modalCorpo :is(.acoesFluxoCaixaRegistrar, .acoesFluxoCaixaEntrada) .botaoCancelar {
+  background: #fff;
+  border: 1px solid #d9b5bc;
+  color: #870b22;
+}
+
+.modalCorpo :is(.acoesFluxoCaixaRegistrar, .acoesFluxoCaixaEntrada) .botaoCancelar:hover {
+  background: #fff0f2;
+}
+
+.modalCorpo :is(.acoesFluxoCaixaRegistrar, .acoesFluxoCaixaEntrada) .botaoRegistrar {
+  background: #870b22;
+  border: 1px solid #870b22;
+  color: #fff;
+}
+
+.modalCorpo :is(.acoesFluxoCaixaRegistrar, .acoesFluxoCaixaEntrada) .botaoRegistrar:hover {
+  background: #70091c;
+}
+
+@media (max-width: 560px) {
+  .modalCorpo :is(.formFluxoCaixaRegistrar, .formFluxoCaixaEntrada) :is(.colunas4, .colunas2) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modalCorpo :is(.acoesFluxoCaixaRegistrar, .acoesFluxoCaixaEntrada) button {
+    flex: 1;
+    min-width: 0;
+  }
+}

@@ -34,7 +34,7 @@ function falha(res, erro) {
   if (erro.invalido) return res.status(400).json({ error: erro.message });
   if (erro.code === 'P2002') return res.status(409).json({ error: 'Já existe um registro com esses dados.' });
   if (erro.code === 'P2025') return res.status(404).json({ error: 'Registro não encontrado.' });
-  console.error('Configurações:', erro.code || erro.name);
+  console.error('ERRO COMPLETO NAS CONFIGURAÇÕES:', erro);
   return res.status(500).json({ error: 'Não foi possível acessar as configurações.' });
 }
 
@@ -71,6 +71,33 @@ async function fabrica(req, res) {
   } catch (e) { return falha(res, e); }
 }
 
+// A imagem pertence à fábrica autenticada, nunca ao ID enviado pelo navegador.
+function dadosLogo(file) {
+  const b = file.buffer;
+  if (!Buffer.isBuffer(b) || !b.length || b.length > 5 * 1024 * 1024) invalido('A logo deve ter até 5 MB.');
+  let tipo = null;
+  if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) tipo = 'image/png';
+  else if (b.length >= 3 && b[0] === 255 && b[1] === 216 && b[2] === 255) tipo = 'image/jpeg';
+  else if (b.length >= 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') tipo = 'image/webp';
+  if (!tipo || tipo !== file.mimetype) invalido('Envie uma imagem PNG, JPG, JPEG ou WebP válida.');
+  return { logo_fabrica: new Uint8Array(b), tipo_logo_fabrica: tipo };
+}
+
+async function logoFabrica(req, res) {
+  try {
+    const f = await prisma.fabrica.findUniqueOrThrow({
+      where: { id_fabrica: req.idFabrica },
+      select: { logo_fabrica: true, tipo_logo_fabrica: true }
+    });
+    const tipos = ['image/png', 'image/jpeg', 'image/webp'];
+    res.set('Cache-Control', 'private, no-store');
+    const logo = f.logo_fabrica && tipos.includes(f.tipo_logo_fabrica)
+      ? `data:${f.tipo_logo_fabrica};base64,${Buffer.from(f.logo_fabrica).toString('base64')}`
+      : null;
+    return res.json({ logo });
+  } catch (e) { return falha(res, e); }
+}
+
 async function atualizarFabrica(req, res) {
   try {
     const b = req.body || {};
@@ -80,6 +107,7 @@ async function atualizarFabrica(req, res) {
       campos[k] = k === 'email_fabrica' ? email(b[k], limite) : texto(b[k], limite, k === 'nome_fabrica');
     }
     if (Object.hasOwn(b, 'data_fundacao_fabrica')) campos.data_fundacao_fabrica = data(b.data_fundacao_fabrica);
+    if (req.file) Object.assign(campos, dadosLogo(req.file));
     if (!Object.keys(campos).length) invalido('Nenhum campo informado.');
     const registro = await prisma.$transaction(async tx => {
       const f = await tx.fabrica.update({ where: { id_fabrica: req.idFabrica }, data: campos, select: camposFabrica });
@@ -120,4 +148,4 @@ async function editarFuncionario(req, res) {
     return res.json({ data: formatarFuncionario(f) });
   } catch (e) { return falha(res, e); }
 }
-module.exports = { perfil, senha, fabrica, atualizarFabrica, funcionarios, criarFuncionario, editarFuncionario };
+module.exports = { perfil, senha, fabrica, logoFabrica, atualizarFabrica, funcionarios, criarFuncionario, editarFuncionario };

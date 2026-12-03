@@ -7,6 +7,7 @@
 
     (PRA RODAR)
     -npm run dev
+     node -e "require('dotenv').config(); require('./src/app').listen(3000, '127.0.0.1', () => console.log('API de teste rodando na porta 3000'))"
 
 
 --------------------------------------------------------------------------------------------------------------------------------------

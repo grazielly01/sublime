@@ -86,6 +86,8 @@ model fabrica {
   cidade_fabrica              String?               @db.VarChar(80)
   estado_fabrica              String?               @db.Char(2)
   senha_fabrica               String?               @db.VarChar(255)
+  logo_fabrica                Bytes?                @db.MediumBlob
+  tipo_logo_fabrica           String?               @db.VarChar(100)
   alertas_dispensados         alertas_dispensados[]
   categoria_insumos           categoria_insumos[]
   cliente                     cliente[]
